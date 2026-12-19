@@ -1,0 +1,57 @@
+import {
+  ArrowLeftRight,
+  Award,
+  Banknote,
+  Car,
+  Clapperboard,
+  Coffee,
+  Ellipsis,
+  Gift,
+  GraduationCap,
+  HeartPulse,
+  House,
+  Laptop,
+  PiggyBank,
+  Receipt,
+  ShoppingBag,
+  Smartphone,
+  TrendingUp,
+  Utensils,
+  type LucideIcon,
+} from 'lucide-react-native';
+import type { IconKey } from '@/types/finance';
+
+export const ICONS: Record<IconKey, LucideIcon> = {
+  food: Utensils,
+  transport: Car,
+  shopping: ShoppingBag,
+  entertainment: Clapperboard,
+  health: HeartPulse,
+  bills: Receipt,
+  education: GraduationCap,
+  gift: Gift,
+  salary: Banknote,
+  freelance: Laptop,
+  invest: TrendingUp,
+  bonus: Award,
+  coffee: Coffee,
+  home: House,
+  phone: Smartphone,
+  savings: PiggyBank,
+  other: Ellipsis,
+  transfer: ArrowLeftRight,
+};
+
+/** Ikon yang bisa dipilih saat membuat kategori kustom. */
+export const PICKABLE_ICONS: IconKey[] = [
+  'coffee',
+  'home',
+  'phone',
+  'gift',
+  'shopping',
+  'health',
+  'savings',
+  'education',
+  'freelance',
+  'other',
+];

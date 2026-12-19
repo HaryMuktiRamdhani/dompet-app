@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "Dompet",
+    "slug": "dompet-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "dompet",
+    "userInterfaceStyle": "dark",
+    "backgroundColor": "#0B0B0D",
+    "splash": {
+      "backgroundColor": "#0B0B0D"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.dompet.app"
+    },
+    "android": {
+      "package": "com.dompet.app",
+      "backgroundColor": "#0B0B0D"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sharing"
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "692dc18f-9451-47fa-902b-10ff0be59f92"
+      }
+    }
+  }
+}
