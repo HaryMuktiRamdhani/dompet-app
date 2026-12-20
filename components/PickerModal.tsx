@@ -31,10 +31,19 @@ export default function PickerModal({
   const { theme } = useFinance();
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
       <Pressable
-        className="flex-1 justify-end"
-        style={{ backgroundColor: 'rgba(0,0,0,0.6)' }}
+        style={{
+          flex: 1,
+          justifyContent: 'flex-end',
+          backgroundColor: 'rgba(0,0,0,0.6)',
+        }}
         onPress={onClose}
       >
         <Pressable
@@ -47,10 +56,26 @@ export default function PickerModal({
             maxHeight: '70%',
           }}
         >
-          <View className="items-center pt-3">
-            <View className="h-1 w-10 rounded-full" style={{ backgroundColor: theme.border }} />
+          <View style={{ alignItems: 'center', paddingTop: 12 }}>
+            <View
+              style={{
+                height: 4,
+                width: 40,
+                borderRadius: 999,
+                backgroundColor: theme.border,
+              }}
+            />
           </View>
-          <Txt w="bold" className="px-6 pb-2 pt-4 text-lg">
+          <Txt
+            w="bold"
+            style={{
+              paddingHorizontal: 24,
+              paddingBottom: 8,
+              paddingTop: 16,
+              fontSize: 18,
+              lineHeight: 26,
+            }}
+          >
             {title}
           </Txt>
           <ScrollView>
@@ -63,7 +88,13 @@ export default function PickerModal({
                     onSelect(opt.value);
                     onClose();
                   }}
-                  className="flex-row items-center justify-between px-6 py-3.5"
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingHorizontal: 24,
+                    paddingVertical: 14,
+                  }}
                 >
                   <Txt w={active ? 'bold' : 'medium'} tone={active ? 'lime' : 'primary'}>
                     {opt.label}

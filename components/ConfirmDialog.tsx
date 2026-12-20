@@ -25,33 +25,64 @@ export default function ConfirmDialog({
 }: Props) {
   const { theme } = useFinance();
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType="fade"
+      onRequestClose={onCancel}
+    >
       <View
-        className="flex-1 items-center justify-center px-8"
-        style={{ backgroundColor: 'rgba(0,0,0,0.65)' }}
+        style={{
+          flex: 1,
+          alignItems: 'center',
+          justifyContent: 'center',
+          paddingHorizontal: 32,
+          backgroundColor: 'rgba(0,0,0,0.65)',
+        }}
       >
         <View
-          className="w-full rounded-3xl p-6"
-          style={{ backgroundColor: theme.surface, borderWidth: 1, borderColor: theme.border }}
+          style={{
+            width: '100%',
+            borderRadius: 24,
+            padding: 24,
+            backgroundColor: theme.surface,
+            borderWidth: 1,
+            borderColor: theme.border,
+          }}
         >
-          <Txt w="bold" className="text-lg">
+          <Txt w="bold" style={{ fontSize: 18, lineHeight: 26 }}>
             {title}
           </Txt>
-          <Txt tone="muted" className="mt-2 text-sm leading-5">
+          <Txt tone="muted" style={{ marginTop: 8, fontSize: 14, lineHeight: 20 }}>
             {message}
           </Txt>
-          <View className="mt-6 flex-row gap-3">
+          <View style={{ marginTop: 24, flexDirection: 'row', gap: 12 }}>
             <Pressable
               onPress={onCancel}
-              className="h-12 flex-1 items-center justify-center rounded-full"
-              style={{ backgroundColor: theme.bg, borderWidth: 1, borderColor: theme.border }}
+              style={{
+                height: 48,
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 999,
+                backgroundColor: theme.bg,
+                borderWidth: 1,
+                borderColor: theme.border,
+              }}
             >
               <Txt w="bold">Batal</Txt>
             </Pressable>
             <Pressable
               onPress={onConfirm}
-              className="h-12 flex-1 items-center justify-center rounded-full"
-              style={{ backgroundColor: destructive ? '#EF4444' : palette.lime }}
+              style={{
+                height: 48,
+                flex: 1,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: 999,
+                backgroundColor: destructive ? '#EF4444' : palette.lime,
+              }}
             >
               <Txt w="bold" tone={destructive ? 'white' : 'onAccent'}>
                 {confirmLabel}
