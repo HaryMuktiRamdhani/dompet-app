@@ -1,11 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  Switch,
-  View,
-} from 'react-native';
+import { Alert, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import {
@@ -25,6 +19,8 @@ import {
   Trash2,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import ConfirmDialog from '@/components/ConfirmDialog';
+import GlassCard from '@/components/GlassCard';
 import Txt from '@/components/Txt';
 import { palette } from '@/constants/theme';
 import { useFinance } from '@/context/FinanceContext';
@@ -54,15 +50,11 @@ export default function SettingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [resetOpen, setResetOpen] = useState(false);
 
   const switchTrack = {
     false: isDark ? '#374151' : '#CBD5E1',
     true: theme.accent,
-  };
-
-  const handleToggleLanguage = () => {
-    Haptics.selectionAsync().catch(() => {});
-    setLanguage(language === 'id' ? 'en' : 'id');
   };
 
   const handleCheckUpdate = () => {
@@ -73,22 +65,6 @@ export default function SettingsScreen() {
       setCheckingUpdate(false);
       Alert.alert(t.checkUpdate, t.upToDate);
     }, 900);
-  };
-
-  const handleResetData = () => {
-    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
-    Alert.alert(
-      t.resetData,
-      t.resetDataSub,
-      [
-        { text: t.cancel, style: 'cancel' },
-        {
-          text: t.delete,
-          style: 'destructive',
-          onPress: () => clearAllTransactions(),
-        },
-      ],
-    );
   };
 
   const renderSectionTitle = (label: string) => (
@@ -123,10 +99,10 @@ export default function SettingsScreen() {
           style={{
             width: 40,
             height: 40,
-            borderRadius: 20,
-            backgroundColor: theme.surface,
+            borderRadius: 14,
+            backgroundColor: theme.glassBg,
             borderWidth: 1,
-            borderColor: theme.border,
+            borderColor: theme.glassBorder,
             alignItems: 'center',
             justifyContent: 'center',
           }}
@@ -149,18 +125,9 @@ export default function SettingsScreen() {
           gap: 20,
         }}
       >
-        {/* TAMPILAN & BAHASA */}
         <View>
           {renderSectionTitle(t.secAppearance)}
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderRadius: 22,
-              borderWidth: 1,
-              borderColor: theme.border,
-              paddingHorizontal: 14,
-            }}
-          >
+          <GlassCard radius={22} contentStyle={{ paddingHorizontal: 14 }}>
             <View
               style={{
                 flexDirection: 'row',
@@ -170,29 +137,12 @@ export default function SettingsScreen() {
                 borderBottomColor: theme.border,
               }}
             >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                {isDark ? (
-                  <Moon size={18} color={theme.lavenderText} />
-                ) : (
-                  <Sun size={18} color={palette.warning} />
-                )}
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+                {isDark ? <Moon size={18} color={theme.lavenderText} /> : <Sun size={18} color={palette.warning} />}
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.darkMode}
-                </Txt>
-                <Txt style={{ fontSize: 11, color: theme.muted }}>
-                  {isDark ? t.darkModeOn : t.darkModeOff}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.darkMode}</Txt>
+                <Txt style={{ fontSize: 11, color: theme.muted }}>{isDark ? t.darkModeOn : t.darkModeOff}</Txt>
               </View>
               <Switch
                 value={isDark}
@@ -206,293 +156,121 @@ export default function SettingsScreen() {
             </View>
 
             <Pressable
-              onPress={handleToggleLanguage}
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setLanguage(language === 'id' ? 'en' : 'id');
+              }}
               style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14 }}
             >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Globe size={18} color={theme.accentText} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.language}
-                </Txt>
-                <Txt style={{ fontSize: 11, color: theme.muted }}>
-                  {language === 'id' ? t.languageSubId : t.languageSubEn}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.language}</Txt>
+                <Txt style={{ fontSize: 11, color: theme.muted }}>{language === 'id' ? t.languageSubId : t.languageSubEn}</Txt>
               </View>
               <ChevronRight size={18} color={theme.muted} />
             </Pressable>
-          </View>
+          </GlassCard>
         </View>
 
-        {/* NOTIFIKASI & ANGGARAN */}
         <View>
           {renderSectionTitle(t.secNotif)}
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderRadius: 22,
-              borderWidth: 1,
-              borderColor: theme.border,
-              paddingHorizontal: 14,
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-              }}
-            >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+          <GlassCard radius={22} contentStyle={{ paddingHorizontal: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Bell size={18} color={theme.accentText} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.dailyReminder}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.dailyReminder}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>{t.dailyReminderSub}</Txt>
               </View>
-              <Switch
-                value={dailyReminder}
-                onValueChange={setDailyReminder}
-                trackColor={switchTrack}
-                thumbColor="#FFFFFF"
-              />
+              <Switch value={dailyReminder} onValueChange={setDailyReminder} trackColor={switchTrack} thumbColor="#FFFFFF" />
             </View>
 
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-              }}
-            >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <ShieldAlert size={18} color={palette.warning} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.budgetAlert}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.budgetAlert}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>{t.budgetAlertSub}</Txt>
               </View>
-              <Switch
-                value={budgetAlert}
-                onValueChange={setBudgetAlert}
-                trackColor={switchTrack}
-                thumbColor="#FFFFFF"
-              />
+              <Switch value={budgetAlert} onValueChange={setBudgetAlert} trackColor={switchTrack} thumbColor="#FFFFFF" />
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14 }}>
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
-                <Cloud size={18} color={theme.muted} />
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
+                <Cloud size={18} color={palette.info} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.cloudSync}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.cloudSync}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>{t.cloudSyncSub}</Txt>
               </View>
-              <Switch
-                value={cloudSync}
-                onValueChange={setCloudSync}
-                trackColor={switchTrack}
-                thumbColor="#FFFFFF"
-              />
+              <Switch value={cloudSync} onValueChange={setCloudSync} trackColor={switchTrack} thumbColor="#FFFFFF" />
             </View>
-          </View>
+          </GlassCard>
         </View>
 
-        {/* KEAMANAN & PRIVASI */}
         <View>
           {renderSectionTitle(t.secSecurity)}
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderRadius: 22,
-              borderWidth: 1,
-              borderColor: theme.border,
-              paddingHorizontal: 14,
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-              }}
-            >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+          <GlassCard radius={22} contentStyle={{ paddingHorizontal: 14 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.border }}>
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Lock size={18} color={theme.lavenderText} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.appLock}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.appLock}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>{t.appLockSub}</Txt>
               </View>
-              <Switch
-                value={appLock}
-                onValueChange={setAppLock}
-                trackColor={switchTrack}
-                thumbColor="#FFFFFF"
-              />
+              <Switch value={appLock} onValueChange={setAppLock} trackColor={switchTrack} thumbColor="#FFFFFF" />
             </View>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14 }}>
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <EyeOff size={18} color={theme.muted} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.hideBalances}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.hideBalances}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>{t.hideBalancesSub}</Txt>
               </View>
-              <Switch
-                value={hideBalances}
-                onValueChange={setHideBalances}
-                trackColor={switchTrack}
-                thumbColor="#FFFFFF"
-              />
+              <Switch value={hideBalances} onValueChange={setHideBalances} trackColor={switchTrack} thumbColor="#FFFFFF" />
             </View>
-          </View>
+          </GlassCard>
         </View>
 
-        {/* DATA & APLIKASI */}
         <View>
           {renderSectionTitle(t.secData)}
-          <View
-            style={{
-              backgroundColor: theme.surface,
-              borderRadius: 22,
-              borderWidth: 1,
-              borderColor: theme.border,
-              paddingHorizontal: 14,
-            }}
-          >
+          <GlassCard radius={22} contentStyle={{ paddingHorizontal: 14 }}>
             <Pressable
               onPress={() => {
                 Haptics.selectionAsync().catch(() => {});
                 resetReadNotifs();
               }}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-              }}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.border }}
             >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <BellOff size={18} color={theme.muted} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.resetNotif}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.resetNotif}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>{t.resetNotifSub}</Txt>
               </View>
               <ChevronRight size={18} color={theme.muted} />
             </Pressable>
 
             <Pressable
-              onPress={handleResetData}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
+              onPress={() => {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+                setResetOpen(true);
               }}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.border }}
             >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: 'rgba(239,68,68,0.12)', alignItems: 'center', justifyContent: 'center' }}>
                 <Trash2 size={18} color={theme.dangerText} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.dangerText }}>
-                  {t.resetData}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.dangerText }}>{t.resetData}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>{t.resetDataSub}</Txt>
               </View>
               <ChevronRight size={18} color={theme.muted} />
@@ -500,30 +278,13 @@ export default function SettingsScreen() {
 
             <Pressable
               onPress={handleCheckUpdate}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                paddingVertical: 14,
-                borderBottomWidth: 1,
-                borderBottomColor: theme.border,
-              }}
+              style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14, borderBottomWidth: 1, borderBottomColor: theme.border }}
             >
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <RefreshCw size={18} color={theme.accentText} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.checkUpdate}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.checkUpdate}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>
                   {checkingUpdate ? t.checkingUpdate : `${t.versionPrefix} 1.0.0`}
                 </Txt>
@@ -532,28 +293,30 @@ export default function SettingsScreen() {
             </Pressable>
 
             <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 14 }}>
-              <View
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 12,
-                  backgroundColor: theme.bg,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+              <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: theme.bg, alignItems: 'center', justifyContent: 'center' }}>
                 <Info size={18} color={theme.muted} />
               </View>
               <View style={{ flex: 1, marginLeft: 12 }}>
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  {t.aboutApp}
-                </Txt>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>{t.aboutApp}</Txt>
                 <Txt style={{ fontSize: 11, color: theme.muted }}>{t.aboutAppSub}</Txt>
               </View>
             </View>
-          </View>
+          </GlassCard>
         </View>
       </ScrollView>
+
+      <ConfirmDialog
+        visible={resetOpen}
+        title={t.resetData}
+        message={t.resetDataSub}
+        confirmLabel={t.delete}
+        destructive
+        onCancel={() => setResetOpen(false)}
+        onConfirm={() => {
+          clearAllTransactions();
+          setResetOpen(false);
+        }}
+      />
     </View>
   );
 }

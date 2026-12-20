@@ -1,21 +1,9 @@
 import React, { type ComponentRef, useMemo, useRef, useState } from 'react';
-import {
-  Image,
-  Platform,
-  Pressable,
-  ScrollView,
-  type StyleProp,
-  Switch,
-  View,
-  type ViewStyle,
-} from 'react-native';
+import { Image, Pressable, ScrollView, Switch, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
-  ArrowDownLeft,
-  ArrowUpRight,
   Bell,
   ChevronRight,
   Cloud,
@@ -23,6 +11,7 @@ import {
   EyeOff,
   Globe,
   Lock,
+  LogOut,
   Pencil,
   Settings,
   ShieldCheck,
@@ -32,58 +21,22 @@ import {
 } from 'lucide-react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AnimatedNumber from '@/components/AnimatedNumber';
+import ConfirmDialog from '@/components/ConfirmDialog';
 import EditProfileModal, { type LocalProfile } from '@/components/EditProfileModal';
+import GlassCard from '@/components/GlassCard';
 import ScreenFooter from '@/components/ScreenFooter';
 import Txt from '@/components/Txt';
 import { palette } from '@/constants/theme';
 import { useFinance } from '@/context/FinanceContext';
-
-function GlassCard({
-  children,
-  isDark,
-  style,
-}: {
-  children: React.ReactNode;
-  isDark: boolean;
-  style?: StyleProp<ViewStyle>;
-}) {
-  return (
-    <View
-      style={[
-        {
-          borderRadius: 24,
-          overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(15,23,42,0.08)',
-          shadowColor: '#000',
-          shadowOpacity: isDark ? 0.35 : 0.08,
-          shadowRadius: 16,
-          shadowOffset: { width: 0, height: 8 },
-          elevation: 6,
-        },
-        style,
-      ]}
-    >
-      <BlurView
-        intensity={Platform.OS === 'ios' ? 45 : 65}
-        tint={isDark ? 'dark' : 'light'}
-        style={{
-          backgroundColor: isDark
-            ? 'rgba(24, 25, 32, 0.72)'
-            : 'rgba(255, 255, 255, 0.86)',
-        }}
-      >
-        {children}
-      </BlurView>
-    </View>
-  );
-}
 
 export default function ProfileScreen() {
   const {
     theme,
     isDark,
     profile,
+    userEmail,
+    logout,
     updateProfile,
     transactions,
     wallets,
@@ -103,16 +56,9 @@ export default function ProfileScreen() {
   const router = useRouter();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
   const [editProfileOpen, setEditProfileOpen] = useState(false);
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
 
   const isEn = language === 'en';
-
-  // Warna aksen hijau disamakan persis dengan CustomTabBar
-  const accentColor = isDark ? palette.lime : theme.accentText;
-  const onAccentColor = isDark ? palette.onAccent : '#FFFFFF';
-  const accentSoftBg = isDark ? 'rgba(181,242,97,0.14)' : theme.accentSoft;
-  const accentSoftBorder = isDark
-    ? 'rgba(181,242,97,0.28)'
-    : 'rgba(22,163,74,0.22)';
 
   const handleSaveProfile = (next: LocalProfile) => {
     updateProfile(next);
@@ -125,80 +71,54 @@ export default function ProfileScreen() {
 
     let income = 0;
     let expense = 0;
-    let txCount = 0;
-
     for (const tx of transactions) {
       const d = new Date(tx.date);
       if (d.getMonth() === m && d.getFullYear() === y) {
-        txCount += 1;
         if (tx.type === 'income') income += tx.amount;
         if (tx.type === 'expense') expense += tx.amount;
       }
     }
-
     const net = income - expense;
-    const savingsRate =
-      income > 0 ? Math.max(0, Math.round((net / income) * 100)) : 0;
-
-    return { income, expense, net, savingsRate, txCount };
+    const savingsRate = income > 0 ? Math.max(0, Math.round((net / income) * 100)) : 0;
+    return { income, expense, savingsRate };
   }, [transactions]);
 
   const budgetLimit = profile.budgetLimit > 0 ? profile.budgetLimit : 3_000_000;
   const rawBudgetPct = Math.round((monthStats.expense / budgetLimit) * 100);
   const budgetPct = Math.min(100, rawBudgetPct);
-  const remainingBudget = Math.max(0, budgetLimit - monthStats.expense);
 
-  const budgetColor =
-    rawBudgetPct >= 100
-      ? theme.dangerText
-      : rawBudgetPct >= 80
-        ? palette.warning
-        : accentColor;
-
-  const walletGroups = useMemo(() => {
-    const cash = wallets.filter((w) => w.group === 'cash').length;
-    const ewallet = wallets.filter((w) => w.group === 'ewallet').length;
-    const bank = wallets.filter((w) => w.group === 'bank').length;
-    return { cash, ewallet, bank };
-  }, [wallets]);
-
-  const toggleLanguage = () => {
-    Haptics.selectionAsync().catch(() => {});
-    setLanguage(language === 'id' ? 'en' : 'id');
-  };
-
-  const switchTrack = {
-    false: isDark ? '#374151' : '#CBD5E1',
-    true: accentColor,
-  };
+  const walletGroups = useMemo(
+    () => ({
+      cash: wallets.filter((w) => w.group === 'cash').length,
+      ewallet: wallets.filter((w) => w.group === 'ewallet').length,
+      bank: wallets.filter((w) => w.group === 'bank').length,
+    }),
+    [wallets],
+  );
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <LinearGradient
+        colors={[theme.orbSecondary, 'transparent']}
+        style={{ position: 'absolute', top: -80, right: -80, width: 280, height: 280, borderRadius: 140 }}
+      />
+
       <ScrollView
         ref={scrollRef}
-        style={{ flex: 1 }}
-        contentContainerStyle={{
-          paddingTop: insets.top + 14,
-          paddingBottom: 110,
-        }}
         showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 20, gap: 18 }}
       >
         {/* Header */}
         <Animated.View
           entering={FadeInDown.duration(280)}
-          style={{
-            paddingHorizontal: 20,
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
+          style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
         >
           <View>
-            <Txt w="extrabold" style={{ fontSize: 26, color: theme.text }}>
+            <Txt w="extrabold" style={{ fontSize: 25, color: theme.text, letterSpacing: -0.4 }}>
               {t.profileTitle}
             </Txt>
-            <Txt style={{ fontSize: 12, color: theme.muted, marginTop: 2 }}>
-              {isEn ? 'Account & financial overview' : 'Ringkasan akun & kontrol finansial'}
+            <Txt style={{ fontSize: 12.5, color: theme.muted, marginTop: 2 }}>
+              {isEn ? 'Account & preferences' : 'Akun & kontrol finansial'}
             </Txt>
           </View>
 
@@ -208,37 +128,23 @@ export default function ProfileScreen() {
               router.push('/settings');
             }}
             style={({ pressed }) => ({
-              height: 44,
-              width: 44,
-              borderRadius: 22,
-              overflow: 'hidden',
+              height: 42,
+              width: 42,
+              borderRadius: 14,
+              backgroundColor: theme.glassBg,
               borderWidth: 1,
-              borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)',
-              transform: [{ scale: pressed ? 0.92 : 1 }],
+              borderColor: theme.glassBorder,
+              alignItems: 'center',
+              justifyContent: 'center',
+              opacity: pressed ? 0.72 : 1,
             })}
           >
-            <BlurView
-              intensity={Platform.OS === 'ios' ? 40 : 60}
-              tint={isDark ? 'dark' : 'light'}
-              style={{
-                flex: 1,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: isDark
-                  ? 'rgba(24,25,32,0.72)'
-                  : 'rgba(255,255,255,0.86)',
-              }}
-            >
-              <Settings size={20} color={theme.text} />
-            </BlurView>
+            <Settings size={19} color={theme.text} />
           </Pressable>
         </Animated.View>
 
-        {/* Hero Profile Card */}
-        <Animated.View
-          entering={FadeInDown.delay(50).duration(320)}
-          style={{ paddingHorizontal: 20, marginTop: 16 }}
-        >
+        {/* Executive Hero Profile Card */}
+        <Animated.View entering={FadeInDown.delay(40).duration(320)}>
           <LinearGradient
             colors={theme.heroColors}
             start={{ x: 0, y: 0 }}
@@ -247,7 +153,7 @@ export default function ProfileScreen() {
               borderRadius: 28,
               padding: 20,
               borderWidth: 1,
-              borderColor: accentSoftBorder,
+              borderColor: theme.heroBorder,
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -255,65 +161,53 @@ export default function ProfileScreen() {
                 <Image
                   source={{ uri: profile.photoUri }}
                   style={{
-                    height: 62,
-                    width: 62,
-                    borderRadius: 31,
+                    height: 60,
+                    width: 60,
+                    borderRadius: 20,
                     borderWidth: 2,
-                    borderColor: accentColor,
+                    borderColor: theme.accent,
                   }}
                 />
               ) : (
                 <View
                   style={{
-                    height: 62,
-                    width: 62,
-                    borderRadius: 31,
+                    height: 60,
+                    width: 60,
+                    borderRadius: 20,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    backgroundColor: accentColor,
+                    backgroundColor: theme.accent,
                   }}
                 >
-                  <Txt
-                    w="extrabold"
-                    style={{ fontSize: 25, color: onAccentColor }}
-                  >
+                  <Txt w="extrabold" style={{ fontSize: 24, color: '#FFFFFF' }}>
                     {profile.name.charAt(0).toUpperCase()}
                   </Txt>
                 </View>
               )}
 
               <View style={{ marginLeft: 14, flex: 1 }}>
-                <Txt
-                  w="extrabold"
-                  style={{ fontSize: 19, color: theme.heroText }}
-                  numberOfLines={1}
-                >
+                <Txt w="extrabold" style={{ fontSize: 18, color: theme.heroText }} numberOfLines={1}>
                   {profile.name}
                 </Txt>
-                <Txt
-                  style={{ fontSize: 12, color: theme.heroMuted, marginTop: 2 }}
-                  numberOfLines={2}
-                >
-                  {profile.bio}
+                <Txt style={{ fontSize: 12, color: theme.heroMuted, marginTop: 2 }} numberOfLines={1}>
+                  {userEmail || profile.bio}
                 </Txt>
                 <View
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
-                    gap: 5,
+                    gap: 4,
                     marginTop: 6,
                     alignSelf: 'flex-start',
                     paddingHorizontal: 9,
                     paddingVertical: 3,
                     borderRadius: 999,
-                    backgroundColor: accentSoftBg,
-                    borderWidth: 1,
-                    borderColor: accentSoftBorder,
+                    backgroundColor: theme.accentSoft,
                   }}
                 >
-                  <ShieldCheck size={12} color={accentColor} />
-                  <Txt w="bold" style={{ fontSize: 10, color: accentColor }}>
-                    {isEn ? 'Personal Account' : 'Akun Pribadi Aktif'}
+                  <ShieldCheck size={12} color={theme.accentText} />
+                  <Txt w="bold" style={{ fontSize: 10, color: theme.accentText }}>
+                    {isEn ? 'Verified Local' : 'Akun Aktif'}
                   </Txt>
                 </View>
               </View>
@@ -323,282 +217,170 @@ export default function ProfileScreen() {
                   Haptics.selectionAsync().catch(() => {});
                   setEditProfileOpen(true);
                 }}
-                style={({ pressed }) => ({
+                style={{
                   height: 38,
                   width: 38,
-                  borderRadius: 19,
-                  backgroundColor: accentSoftBg,
+                  borderRadius: 13,
+                  backgroundColor: theme.accentSoft,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  borderWidth: 1,
-                  borderColor: accentSoftBorder,
-                  transform: [{ scale: pressed ? 0.92 : 1 }],
-                })}
+                }}
               >
-                <Pencil size={16} color={accentColor} />
+                <Pencil size={16} color={theme.accentText} />
               </Pressable>
             </View>
 
-            {/* Quick Stat Pills */}
+            {/* Count-Up Stat Row */}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
               <View
                 style={{
-                  flex: 1.4,
+                  flex: 1.5,
                   borderRadius: 16,
-                  paddingVertical: 10,
+                  paddingVertical: 11,
                   paddingHorizontal: 12,
                   backgroundColor: theme.heroBoxBg,
                   borderWidth: 1,
                   borderColor: theme.heroBoxBorder,
                 }}
               >
-                <Txt style={{ color: theme.heroMuted, fontSize: 10 }}>
-                  {isEn ? 'Total Balance' : 'Total Saldo'}
-                </Txt>
-                <Txt
-                  w="extrabold"
-                  style={{ color: accentColor, fontSize: 14, marginTop: 2 }}
+                <Txt style={{ color: theme.heroMuted, fontSize: 10.5 }}>Total Saldo</Txt>
+                <AnimatedNumber
+                  value={totalBalance}
+                  formatter={formatMoney}
+                  style={{ color: theme.accentText, fontSize: 14.5, marginTop: 2 }}
                   numberOfLines={1}
-                >
-                  {formatMoney(totalBalance)}
-                </Txt>
+                />
               </View>
 
               <View
                 style={{
                   flex: 1,
                   borderRadius: 16,
-                  paddingVertical: 10,
+                  paddingVertical: 11,
                   alignItems: 'center',
                   backgroundColor: theme.heroBoxBg,
                   borderWidth: 1,
                   borderColor: theme.heroBoxBorder,
                 }}
               >
-                <Txt w="extrabold" style={{ color: theme.heroText, fontSize: 15 }}>
-                  {wallets.length}
-                </Txt>
-                <Txt style={{ color: theme.heroMuted, fontSize: 10 }}>
-                  {t.wallets}
-                </Txt>
+                <AnimatedNumber
+                  value={wallets.length}
+                  formatter={(n) => String(n)}
+                  style={{ color: theme.heroText, fontSize: 16 }}
+                />
+                <Txt style={{ color: theme.heroMuted, fontSize: 10 }}>{t.wallets}</Txt>
               </View>
 
               <View
                 style={{
                   flex: 1,
                   borderRadius: 16,
-                  paddingVertical: 10,
+                  paddingVertical: 11,
                   alignItems: 'center',
                   backgroundColor: theme.heroBoxBg,
                   borderWidth: 1,
                   borderColor: theme.heroBoxBorder,
                 }}
               >
-                <Txt w="extrabold" style={{ color: theme.heroText, fontSize: 15 }}>
-                  {transactions.length}
-                </Txt>
-                <Txt style={{ color: theme.heroMuted, fontSize: 10 }}>
-                  {t.transactions}
-                </Txt>
+                <AnimatedNumber
+                  value={transactions.length}
+                  formatter={(n) => String(n)}
+                  style={{ color: theme.heroText, fontSize: 16 }}
+                />
+                <Txt style={{ color: theme.heroMuted, fontSize: 10 }}>{t.transactions}</Txt>
               </View>
             </View>
           </LinearGradient>
         </Animated.View>
 
-        {/* Section 1: Kesehatan Finansial Bulan Ini (Glass Card) */}
-        <Animated.View
-          entering={FadeInDown.delay(90).duration(340)}
-          style={{ paddingHorizontal: 20, marginTop: 22 }}
-        >
-          <Txt
-            w="bold"
-            style={{
-              fontSize: 11,
-              color: theme.muted,
-              letterSpacing: 0.9,
-              marginBottom: 8,
-              marginLeft: 4,
-            }}
-          >
-            {isEn ? 'FINANCIAL HEALTH' : 'KESEHATAN FINANSIAL BULAN INI'}
-          </Txt>
+        {/* Savings Rate Card */}
+        <Animated.View entering={FadeInDown.delay(80).duration(340)}>
+          <GlassCard radius={24} contentStyle={{ padding: 16 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <View
+                  style={{
+                    width: 38,
+                    height: 38,
+                    borderRadius: 13,
+                    backgroundColor: theme.accentSoft,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <TrendingUp size={18} color={theme.accentText} />
+                </View>
+                <View>
+                  <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
+                    {isEn ? 'Savings Rate' : 'Rasio Tabungan'}
+                  </Txt>
+                  <Txt style={{ fontSize: 11, color: theme.muted }}>
+                    {isEn ? 'Monthly performance' : 'Performa bulan ini'}
+                  </Txt>
+                </View>
+              </View>
+              <AnimatedNumber
+                value={monthStats.savingsRate}
+                formatter={(n) => `${n}%`}
+                style={{ fontSize: 20, color: theme.accentText }}
+              />
+            </View>
 
-          <GlassCard isDark={isDark}>
-            <View style={{ padding: 16 }}>
+            <View
+              style={{
+                height: 7,
+                borderRadius: 999,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+                marginTop: 14,
+                overflow: 'hidden',
+              }}
+            >
               <View
                 style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
+                  width: `${budgetPct}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  backgroundColor: rawBudgetPct >= 100 ? palette.danger : theme.accentText,
                 }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-                  <View
-                    style={{
-                      width: 34,
-                      height: 34,
-                      borderRadius: 12,
-                      backgroundColor: accentSoftBg,
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                    }}
-                  >
-                    <TrendingUp size={17} color={accentColor} />
-                  </View>
-                  <View>
-                    <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                      {isEn ? 'Savings Rate' : 'Rasio Tabungan'}
-                    </Txt>
-                    <Txt style={{ fontSize: 11, color: theme.muted }}>
-                      {monthStats.txCount}{' '}
-                      {isEn ? 'transactions this month' : 'transaksi tercatat bulan ini'}
-                    </Txt>
-                  </View>
-                </View>
-
-                <View
-                  style={{
-                    paddingHorizontal: 10,
-                    paddingVertical: 5,
-                    borderRadius: 999,
-                    backgroundColor: accentSoftBg,
-                    borderWidth: 1,
-                    borderColor: accentSoftBorder,
-                  }}
-                >
-                  <Txt w="extrabold" style={{ fontSize: 13, color: accentColor }}>
-                    {monthStats.savingsRate}%
-                  </Txt>
-                </View>
-              </View>
-
-              <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-                <View
-                  style={{
-                    flex: 1,
-                    borderRadius: 16,
-                    padding: 12,
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.04)'
-                      : 'rgba(15,23,42,0.04)',
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <ArrowDownLeft size={13} color={accentColor} />
-                    <Txt style={{ fontSize: 11, color: theme.muted }}>{t.income}</Txt>
-                  </View>
-                  <Txt
-                    w="extrabold"
-                    style={{ fontSize: 14, color: theme.text, marginTop: 4 }}
-                    numberOfLines={1}
-                  >
-                    {formatMoney(monthStats.income)}
-                  </Txt>
-                </View>
-
-                <View
-                  style={{
-                    flex: 1,
-                    borderRadius: 16,
-                    padding: 12,
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.04)'
-                      : 'rgba(15,23,42,0.04)',
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-                    <ArrowUpRight size={13} color={theme.dangerText} />
-                    <Txt style={{ fontSize: 11, color: theme.muted }}>{t.expense}</Txt>
-                  </View>
-                  <Txt
-                    w="extrabold"
-                    style={{ fontSize: 14, color: theme.text, marginTop: 4 }}
-                    numberOfLines={1}
-                  >
-                    {formatMoney(monthStats.expense)}
-                  </Txt>
-                </View>
-              </View>
-
-              {/* Progress Budget Bulanan */}
-              <View style={{ marginTop: 14 }}>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    marginBottom: 6,
-                  }}
-                >
-                  <Txt w="semibold" style={{ fontSize: 12, color: theme.text }}>
-                    {isEn ? 'Monthly Budget Usage' : 'Pemakaian Budget Bulanan'}
-                  </Txt>
-                  <Txt w="bold" style={{ fontSize: 12, color: budgetColor }}>
-                    {rawBudgetPct}%
-                  </Txt>
-                </View>
-                <View
-                  style={{
-                    height: 8,
-                    borderRadius: 4,
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.08)'
-                      : 'rgba(15,23,42,0.08)',
-                    overflow: 'hidden',
-                  }}
-                >
-                  <View
-                    style={{
-                      width: `${budgetPct}%`,
-                      height: '100%',
-                      borderRadius: 4,
-                      backgroundColor: budgetColor,
-                    }}
-                  />
-                </View>
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    justifyContent: 'space-between',
-                    marginTop: 6,
-                  }}
-                >
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {isEn ? 'Limit:' : 'Batas:'} {formatMoney(budgetLimit)}
-                  </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {isEn ? 'Left:' : 'Sisa:'} {formatMoney(remainingBudget)}
-                  </Txt>
-                </View>
-              </View>
+              />
             </View>
+            <Txt style={{ fontSize: 11, color: theme.muted, marginTop: 6 }}>
+              Budget terpakai {rawBudgetPct}% dari {formatMoney(budgetLimit)}
+            </Txt>
           </GlassCard>
         </Animated.View>
 
-        {/* Section 2: Manajemen Keuangan & Privasi (Glass Card) */}
-        <Animated.View
-          entering={FadeInDown.delay(130).duration(360)}
-          style={{ paddingHorizontal: 20, marginTop: 22 }}
-        >
-          <Txt
-            w="bold"
-            style={{
-              fontSize: 11,
-              color: theme.muted,
-              letterSpacing: 0.9,
-              marginBottom: 8,
-              marginLeft: 4,
-            }}
-          >
-            {isEn ? 'FINANCE & PRIVACY' : 'KEUANGAN & PRIVASI'}
-          </Txt>
-
-          <GlassCard isDark={isDark}>
-            <View style={{ paddingHorizontal: 16 }}>
-              {/* Edit Target Budget */}
+        {/* Menu Keuangan & Privasi */}
+        <Animated.View entering={FadeInDown.delay(120).duration(340)}>
+          <GlassCard radius={24} contentStyle={{ paddingHorizontal: 16 }}>
+            {[
+              {
+                icon: Target,
+                color: theme.accentText,
+                title: isEn ? 'Monthly Budget Target' : 'Target Budget Bulanan',
+                sub: `${formatMoney(budgetLimit)} / bulan`,
+                onPress: () => setEditProfileOpen(true),
+              },
+              {
+                icon: Wallet,
+                color: theme.lavenderText,
+                title: isEn ? 'Connected Wallets' : 'Dompet Tersimpan',
+                sub: `${walletGroups.cash} Cash · ${walletGroups.ewallet} E-Wallet · ${walletGroups.bank} Bank`,
+                onPress: () => router.push('/(tabs)'),
+              },
+              {
+                icon: Bell,
+                color: palette.warning,
+                title: isEn ? 'Notifications & Alerts' : 'Notifikasi & Pengingat',
+                sub: dailyReminder ? 'Pengingat harian aktif' : 'Pengingat nonaktif',
+                onPress: () => router.push('/notifications'),
+              },
+            ].map((row) => (
               <Pressable
+                key={row.title}
                 onPress={() => {
                   Haptics.selectionAsync().catch(() => {});
-                  setEditProfileOpen(true);
+                  row.onPress();
                 }}
                 style={{
                   flexDirection: 'row',
@@ -613,367 +395,201 @@ export default function ProfileScreen() {
                     width: 38,
                     height: 38,
                     borderRadius: 12,
-                    backgroundColor: accentSoftBg,
+                    backgroundColor: `${row.color}1A`,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Target size={18} color={accentColor} />
+                  <row.icon size={18} color={row.color} />
                 </View>
                 <View style={{ flex: 1, marginLeft: 12 }}>
                   <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                    {isEn ? 'Monthly Budget Target' : 'Target Budget Bulanan'}
+                    {row.title}
                   </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {formatMoney(budgetLimit)} / {isEn ? 'month' : 'bulan'}
-                  </Txt>
+                  <Txt style={{ fontSize: 11, color: theme.muted }}>{row.sub}</Txt>
                 </View>
-                <ChevronRight size={18} color={theme.muted} />
+                <ChevronRight size={17} color={theme.muted} />
               </Pressable>
+            ))}
 
-              {/* Ringkasan Dompet Terhubung */}
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  router.push('/(tabs)');
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingVertical: 14,
-                  borderBottomWidth: 1,
-                  borderBottomColor: theme.border,
-                }}
-              >
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: isDark
-                      ? 'rgba(181,164,255,0.14)'
-                      : 'rgba(109,40,217,0.10)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Wallet size={18} color={theme.lavenderText} />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                    {isEn ? 'Connected Wallets' : 'Dompet & Akun Tersimpan'}
-                  </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {walletGroups.cash} Cash · {walletGroups.ewallet} E-Wallet ·{' '}
-                    {walletGroups.bank} Bank
-                  </Txt>
-                </View>
-                <ChevronRight size={18} color={theme.muted} />
-              </Pressable>
-
-              {/* Notifikasi & Pengingat */}
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  router.push('/notifications');
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingVertical: 14,
-                  borderBottomWidth: 1,
-                  borderBottomColor: theme.border,
-                }}
-              >
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: isDark
-                      ? 'rgba(245,158,11,0.15)'
-                      : 'rgba(217,119,6,0.10)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Bell size={18} color={palette.warning} />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                    {isEn ? 'Notifications & Alerts' : 'Notifikasi & Pengingat'}
-                  </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {dailyReminder
-                      ? isEn
-                        ? 'Daily reminder active'
-                        : 'Pengingat harian aktif'
-                      : isEn
-                        ? 'Daily reminder paused'
-                        : 'Pengingat harian nonaktif'}
-                  </Txt>
-                </View>
-                <ChevronRight size={18} color={theme.muted} />
-              </Pressable>
-
-              {/* Toggle Cepat Sembunyikan Saldo */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 12 }}>
               <View
                 style={{
-                  flexDirection: 'row',
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)',
                   alignItems: 'center',
-                  paddingVertical: 12,
+                  justifyContent: 'center',
                 }}
               >
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(15,23,42,0.06)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  {hideBalances ? (
-                    <EyeOff size={18} color={accentColor} />
-                  ) : (
-                    <Eye size={18} color={theme.muted} />
-                  )}
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                    {t.hideBalances}
-                  </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {isEn ? 'Mask amounts across screens' : 'Samarkan nominal saldo di layar'}
-                  </Txt>
-                </View>
-                <Switch
-                  value={hideBalances}
-                  onValueChange={(v) => {
-                    Haptics.selectionAsync().catch(() => {});
-                    setHideBalances(v);
-                  }}
-                  trackColor={switchTrack}
-                  thumbColor="#FFFFFF"
-                />
+                {hideBalances ? <EyeOff size={18} color={theme.accentText} /> : <Eye size={18} color={theme.muted} />}
               </View>
-            </View>
-          </GlassCard>
-        </Animated.View>
-
-        {/* Section 3: Keamanan, Data & Preferensi (Glass Card) */}
-        <Animated.View
-          entering={FadeInDown.delay(170).duration(380)}
-          style={{ paddingHorizontal: 20, marginTop: 22 }}
-        >
-          <Txt
-            w="bold"
-            style={{
-              fontSize: 11,
-              color: theme.muted,
-              letterSpacing: 0.9,
-              marginBottom: 8,
-              marginLeft: 4,
-            }}
-          >
-            {isEn ? 'SECURITY & PREFERENCES' : 'KEAMANAN & PREFERENSI'}
-          </Txt>
-
-          <GlassCard isDark={isDark}>
-            <View style={{ paddingHorizontal: 16 }}>
-              {/* Keamanan Aplikasi */}
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  router.push('/settings');
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingVertical: 14,
-                  borderBottomWidth: 1,
-                  borderBottomColor: theme.border,
-                }}
-              >
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: accentSoftBg,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Lock size={18} color={accentColor} />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                    {t.appLock}
-                  </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {appLock
-                      ? isEn
-                        ? 'Protection enabled'
-                        : 'Proteksi aktif'
-                      : isEn
-                        ? 'Tap Settings to enable'
-                        : 'Atur di Pengaturan'}
-                  </Txt>
-                </View>
-                <View
-                  style={{
-                    paddingHorizontal: 9,
-                    paddingVertical: 3,
-                    borderRadius: 999,
-                    backgroundColor: appLock
-                      ? accentSoftBg
-                      : isDark
-                        ? 'rgba(255,255,255,0.06)'
-                        : 'rgba(15,23,42,0.06)',
-                  }}
-                >
-                  <Txt
-                    w="bold"
-                    style={{
-                      fontSize: 10,
-                      color: appLock ? accentColor : theme.muted,
-                    }}
-                  >
-                    {appLock ? (isEn ? 'ON' : 'AKTIF') : 'OFF'}
-                  </Txt>
-                </View>
-              </Pressable>
-
-              {/* Sinkronisasi & Backup */}
-              <Pressable
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  router.push('/settings');
-                }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingVertical: 14,
-                  borderBottomWidth: 1,
-                  borderBottomColor: theme.border,
-                }}
-              >
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: isDark
-                      ? 'rgba(14,165,233,0.14)'
-                      : 'rgba(2,132,199,0.10)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Cloud size={18} color="#0284C7" />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                    {isEn ? 'Data Backup & Sync' : 'Backup & Sinkronisasi Data'}
-                  </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {cloudSync
-                      ? isEn
-                        ? 'Cloud sync enabled'
-                        : 'Sinkronisasi cloud aktif'
-                      : isEn
-                        ? 'Stored locally on device'
-                        : 'Tersimpan lokal di perangkat'}
-                  </Txt>
-                </View>
-                <ChevronRight size={18} color={theme.muted} />
-              </Pressable>
-
-              {/* Ganti Bahasa Cepat */}
-              <Pressable
-                onPress={toggleLanguage}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingVertical: 14,
-                  borderBottomWidth: 1,
-                  borderBottomColor: theme.border,
-                }}
-              >
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: isDark
-                      ? 'rgba(255,255,255,0.06)'
-                      : 'rgba(15,23,42,0.06)',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Globe size={18} color={theme.text} />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                    {t.language}
-                  </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {language === 'id' ? 'Bahasa Indonesia (IDR)' : 'English (USD)'}
-                  </Txt>
-                </View>
-                <Txt w="bold" style={{ fontSize: 12, color: accentColor }}>
-                  {language.toUpperCase()}
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
+                  {t.hideBalances}
                 </Txt>
-              </Pressable>
-
-              {/* Pengaturan Lengkap */}
-              <Pressable
-                onPress={() => {
+                <Txt style={{ fontSize: 11, color: theme.muted }}>
+                  Samarkan nominal saldo di layar
+                </Txt>
+              </View>
+              <Switch
+                value={hideBalances}
+                onValueChange={(v) => {
                   Haptics.selectionAsync().catch(() => {});
-                  router.push('/settings');
+                  setHideBalances(v);
                 }}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingVertical: 14,
-                }}
-              >
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 12,
-                    backgroundColor: accentSoftBg,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <Settings size={18} color={accentColor} />
-                </View>
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                    {isEn ? 'All Settings' : 'Pengaturan Lengkap'}
-                  </Txt>
-                  <Txt style={{ fontSize: 11, color: theme.muted }}>
-                    {isEn
-                      ? 'Theme, alerts, reset & app info'
-                      : 'Tema, notifikasi, reset data & versi'}
-                  </Txt>
-                </View>
-                <ChevronRight size={18} color={theme.muted} />
-              </Pressable>
+                trackColor={{ false: isDark ? '#374151' : '#CBD5E1', true: theme.accent }}
+                thumbColor="#FFFFFF"
+              />
             </View>
           </GlassCard>
         </Animated.View>
 
-        <ScreenFooter
-          onScrollTop={() => scrollRef.current?.scrollTo({ y: 0, animated: true })}
-        />
+        {/* Keamanan & Sistem */}
+        <Animated.View entering={FadeInDown.delay(160).duration(340)}>
+          <GlassCard radius={24} contentStyle={{ paddingHorizontal: 16 }}>
+            <Pressable
+              onPress={() => router.push('/settings')}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 14,
+                borderBottomWidth: 1,
+                borderBottomColor: theme.border,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: theme.accentSoft,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Lock size={18} color={theme.accentText} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
+                  {t.appLock}
+                </Txt>
+                <Txt style={{ fontSize: 11, color: theme.muted }}>
+                  {appLock ? 'Proteksi aktif' : 'Atur di Pengaturan'}
+                </Txt>
+              </View>
+              <ChevronRight size={17} color={theme.muted} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => router.push('/settings')}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 14,
+                borderBottomWidth: 1,
+                borderBottomColor: theme.border,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: `${palette.info}1A`,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Cloud size={18} color={palette.info} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
+                  Backup & Sinkronisasi
+                </Txt>
+                <Txt style={{ fontSize: 11, color: theme.muted }}>
+                  {cloudSync ? 'Cloud aktif' : 'Tersimpan lokal di perangkat'}
+                </Txt>
+              </View>
+              <ChevronRight size={17} color={theme.muted} />
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                Haptics.selectionAsync().catch(() => {});
+                setLanguage(language === 'id' ? 'en' : 'id');
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 14,
+                borderBottomWidth: 1,
+                borderBottomColor: theme.border,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Globe size={18} color={theme.text} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
+                  {t.language}
+                </Txt>
+                <Txt style={{ fontSize: 11, color: theme.muted }}>
+                  {language === 'id' ? 'Bahasa Indonesia (IDR)' : 'English (USD)'}
+                </Txt>
+              </View>
+              <Txt w="extrabold" style={{ fontSize: 12, color: theme.accentText }}>
+                {language.toUpperCase()}
+              </Txt>
+            </Pressable>
+
+            <Pressable
+              onPress={() => {
+                Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+                setLogoutConfirmOpen(true);
+              }}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingVertical: 14,
+              }}
+            >
+              <View
+                style={{
+                  width: 38,
+                  height: 38,
+                  borderRadius: 12,
+                  backgroundColor: 'rgba(239,68,68,0.14)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <LogOut size={18} color={palette.danger} />
+              </View>
+              <View style={{ flex: 1, marginLeft: 12 }}>
+                <Txt w="bold" style={{ fontSize: 14, color: palette.danger }}>
+                  Keluar Akun
+                </Txt>
+                <Txt style={{ fontSize: 11, color: theme.muted }}>
+                  Kembali ke halaman login
+                </Txt>
+              </View>
+              <ChevronRight size={17} color={palette.danger} />
+            </Pressable>
+          </GlassCard>
+        </Animated.View>
+
+        <ScreenFooter onScrollTop={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
       </ScrollView>
 
       <EditProfileModal
@@ -981,6 +597,20 @@ export default function ProfileScreen() {
         profile={profile}
         onSave={handleSaveProfile}
         onClose={() => setEditProfileOpen(false)}
+      />
+
+      <ConfirmDialog
+        visible={logoutConfirmOpen}
+        title="Keluar dari akun?"
+        message="Data transaksi yang tersimpan di perangkat tidak akan hilang."
+        confirmLabel="Keluar"
+        destructive
+        onCancel={() => setLogoutConfirmOpen(false)}
+        onConfirm={() => {
+          setLogoutConfirmOpen(false);
+          logout();
+          router.replace('/login');
+        }}
       />
     </View>
   );

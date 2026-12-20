@@ -26,6 +26,8 @@ import {
 } from 'lucide-react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import AnimatedNumber from '@/components/AnimatedNumber';
+import GlassCard from '@/components/GlassCard';
 import ScreenFooter from '@/components/ScreenFooter';
 import StackedWalletDeck from '@/components/StackedWalletDeck';
 import Txt from '@/components/Txt';
@@ -262,6 +264,30 @@ export default function HomeScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      {/* Ambient Glass Orbs */}
+      <LinearGradient
+        colors={[theme.orbPrimary, 'transparent']}
+        style={{
+          position: 'absolute',
+          top: -70,
+          right: -80,
+          width: 280,
+          height: 280,
+          borderRadius: 140,
+        }}
+      />
+      <LinearGradient
+        colors={[theme.orbSecondary, 'transparent']}
+        style={{
+          position: 'absolute',
+          top: 340,
+          left: -100,
+          width: 280,
+          height: 280,
+          borderRadius: 140,
+        }}
+      />
+
       <ScrollView
         ref={scrollRef}
         showsVerticalScrollIndicator={false}
@@ -289,7 +315,7 @@ export default function HomeScreen() {
                 style={{
                   width: 46,
                   height: 46,
-                  borderRadius: 23,
+                  borderRadius: 16,
                   borderWidth: 2,
                   borderColor: theme.accent,
                 }}
@@ -299,10 +325,15 @@ export default function HomeScreen() {
                 style={{
                   width: 46,
                   height: 46,
-                  borderRadius: 23,
+                  borderRadius: 16,
                   backgroundColor: theme.accent,
                   alignItems: 'center',
                   justifyContent: 'center',
+                  shadowColor: theme.accent,
+                  shadowOpacity: 0.3,
+                  shadowRadius: 10,
+                  shadowOffset: { width: 0, height: 4 },
+                  elevation: 6,
                 }}
               >
                 <Txt w="extrabold" style={{ fontSize: 19, color: palette.onAccent }}>
@@ -330,10 +361,10 @@ export default function HomeScreen() {
               style={({ pressed }) => ({
                 width: 40,
                 height: 40,
-                borderRadius: 20,
-                backgroundColor: theme.surface,
+                borderRadius: 14,
+                backgroundColor: theme.glassBg,
                 borderWidth: 1,
-                borderColor: theme.border,
+                borderColor: theme.glassBorder,
                 alignItems: 'center',
                 justifyContent: 'center',
                 transform: [{ scale: pressed ? 0.9 : 1 }],
@@ -341,7 +372,7 @@ export default function HomeScreen() {
               accessibilityLabel={isDark ? 'Switch to light mode' : 'Switch to dark mode'}
             >
               {isDark ? (
-                <Sun size={18} color={theme.accentText} />
+                <Sun size={18} color={palette.warning} />
               ) : (
                 <Moon size={18} color={theme.lavenderText} />
               )}
@@ -356,10 +387,10 @@ export default function HomeScreen() {
               style={({ pressed }) => ({
                 width: 40,
                 height: 40,
-                borderRadius: 20,
-                backgroundColor: theme.surface,
+                borderRadius: 14,
+                backgroundColor: theme.glassBg,
                 borderWidth: 1,
-                borderColor: theme.border,
+                borderColor: theme.glassBorder,
                 alignItems: 'center',
                 justifyContent: 'center',
                 transform: [{ scale: pressed ? 0.9 : 1 }],
@@ -390,10 +421,10 @@ export default function HomeScreen() {
               style={({ pressed }) => ({
                 width: 40,
                 height: 40,
-                borderRadius: 20,
-                backgroundColor: theme.surface,
+                borderRadius: 14,
+                backgroundColor: theme.glassBg,
                 borderWidth: 1,
-                borderColor: theme.border,
+                borderColor: theme.glassBorder,
                 alignItems: 'center',
                 justifyContent: 'center',
                 transform: [{ scale: pressed ? 0.9 : 1 }],
@@ -415,6 +446,11 @@ export default function HomeScreen() {
               padding: 20,
               borderWidth: 1,
               borderColor: theme.heroBorder,
+              shadowColor: '#000',
+              shadowOpacity: isDark ? 0.38 : 0.08,
+              shadowRadius: 20,
+              shadowOffset: { width: 0, height: 10 },
+              elevation: 8,
             }}
           >
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -464,9 +500,11 @@ export default function HomeScreen() {
               </View>
             </View>
 
-            <Txt w="extrabold" style={{ fontSize: 33, color: theme.heroText, marginTop: 8 }}>
-              {formatMoney(totalBalance)}
-            </Txt>
+            <AnimatedNumber
+              value={totalBalance}
+              formatter={formatMoney}
+              style={{ fontSize: 33, color: theme.heroText, marginTop: 8, letterSpacing: -0.5 }}
+            />
 
             <Txt style={{ fontSize: 12, color: theme.heroMuted, marginTop: 4 }}>
               {wallets.length} {t.walletsCount} · {monthStats.txCount}{' '}
@@ -489,13 +527,12 @@ export default function HomeScreen() {
                   <ArrowDownLeft size={14} color={theme.accentText} />
                   <Txt style={{ color: theme.heroMuted, fontSize: 11 }}>{t.income}</Txt>
                 </View>
-                <Txt
-                  w="extrabold"
+                <AnimatedNumber
+                  value={monthStats.income}
+                  formatter={formatMoney}
                   style={{ color: theme.heroText, fontSize: 15, marginTop: 6 }}
                   numberOfLines={1}
-                >
-                  {formatMoney(monthStats.income)}
-                </Txt>
+                />
               </Pressable>
 
               <Pressable
@@ -513,13 +550,12 @@ export default function HomeScreen() {
                   <ArrowUpRight size={14} color={theme.dangerText} />
                   <Txt style={{ color: theme.heroMuted, fontSize: 11 }}>{t.expense}</Txt>
                 </View>
-                <Txt
-                  w="extrabold"
+                <AnimatedNumber
+                  value={monthStats.expense}
+                  formatter={formatMoney}
                   style={{ color: theme.heroText, fontSize: 15, marginTop: 6 }}
                   numberOfLines={1}
-                >
-                  {formatMoney(monthStats.expense)}
-                </Txt>
+                />
               </Pressable>
             </View>
           </LinearGradient>
@@ -556,9 +592,9 @@ export default function HomeScreen() {
                 paddingHorizontal: 11,
                 paddingVertical: 6,
                 borderRadius: 999,
-                backgroundColor: theme.surface,
+                backgroundColor: theme.accentSoft,
                 borderWidth: 1,
-                borderColor: theme.border,
+                borderColor: `${theme.accentText}35`,
               }}
             >
               <Plus size={14} color={theme.accentText} />
@@ -573,19 +609,14 @@ export default function HomeScreen() {
           <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
             {[
               { key: 'cash', label: t.groupLabelCash, value: groupTotals.cash, Icon: Banknote, color: theme.accentText },
-              { key: 'ewallet', label: t.groupLabelEwallet, value: groupTotals.ewallet, Icon: WalletIcon, color: '#0284C7' },
+              { key: 'ewallet', label: t.groupLabelEwallet, value: groupTotals.ewallet, Icon: WalletIcon, color: palette.info },
               { key: 'bank', label: t.groupLabelBank, value: groupTotals.bank, Icon: Building2, color: theme.lavenderText },
             ].map((g) => (
-              <View
+              <GlassCard
                 key={g.key}
-                style={{
-                  flex: 1,
-                  backgroundColor: theme.surface,
-                  borderRadius: 16,
-                  padding: 10,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                }}
+                radius={16}
+                style={{ flex: 1 }}
+                contentStyle={{ padding: 10 }}
               >
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
                   <g.Icon size={12} color={g.color} />
@@ -593,10 +624,13 @@ export default function HomeScreen() {
                     {g.label}
                   </Txt>
                 </View>
-                <Txt w="extrabold" style={{ fontSize: 12, color: theme.text, marginTop: 4 }} numberOfLines={1}>
-                  {formatMoney(g.value)}
-                </Txt>
-              </View>
+                <AnimatedNumber
+                  value={g.value}
+                  formatter={formatMoney}
+                  style={{ fontSize: 12, color: theme.text, marginTop: 4 }}
+                  numberOfLines={1}
+                />
+              </GlassCard>
             ))}
           </View>
         </Animated.View>
@@ -633,7 +667,7 @@ export default function HomeScreen() {
                 key: 'analytics',
                 label: t.analyticsTitle,
                 Icon: BarChart3,
-                color: '#0284C7',
+                color: palette.info,
                 onPress: () => router.push('/(tabs)/analytics'),
               },
             ].map((item) => (
@@ -643,315 +677,306 @@ export default function HomeScreen() {
                   Haptics.selectionAsync().catch(() => {});
                   item.onPress();
                 }}
-                style={{
-                  flex: 1,
-                  paddingVertical: 13,
-                  borderRadius: 20,
-                  backgroundColor: theme.surface,
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  alignItems: 'center',
-                  gap: 6,
-                }}
+                style={{ flex: 1 }}
               >
-                <View
-                  style={{
-                    width: 38,
-                    height: 38,
-                    borderRadius: 19,
-                    backgroundColor: theme.bg,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
+                <GlassCard
+                  radius={20}
+                  contentStyle={{ paddingVertical: 13, alignItems: 'center', gap: 6 }}
                 >
-                  <item.Icon size={18} color={item.color} strokeWidth={2.4} />
-                </View>
-                <Txt w="bold" style={{ fontSize: 11, color: theme.text }} numberOfLines={1}>
-                  {item.label}
-                </Txt>
+                  <View
+                    style={{
+                      width: 38,
+                      height: 38,
+                      borderRadius: 13,
+                      backgroundColor: `${item.color}18`,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <item.Icon size={18} color={item.color} strokeWidth={2.4} />
+                  </View>
+                  <Txt w="bold" style={{ fontSize: 11, color: theme.text }} numberOfLines={1}>
+                    {item.label}
+                  </Txt>
+                </GlassCard>
               </Pressable>
             ))}
           </View>
         </Animated.View>
 
         {/* 5. GRAFIK ARUS KAS 7 HARI TERAKHIR */}
-        <Animated.View
-          entering={FadeInDown.delay(140).duration(320)}
-          style={{
-            backgroundColor: theme.surface,
-            borderRadius: 26,
-            padding: 18,
-            borderWidth: 1,
-            borderColor: theme.border,
-          }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-            <View>
-              <Txt w="extrabold" style={{ fontSize: 16, color: theme.text }}>
-                {isEn ? '7-Day Activity' : 'Aktivitas 7 Hari Terakhir'}
-              </Txt>
-              <Txt style={{ fontSize: 11, color: theme.muted, marginTop: 2 }}>
-                {isEn ? 'Tap a bar to inspect daily total' : 'Tap batang untuk lihat detail harian'}
-              </Txt>
+        <Animated.View entering={FadeInDown.delay(140).duration(320)}>
+          <GlassCard radius={26} contentStyle={{ padding: 18 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <View>
+                <Txt w="extrabold" style={{ fontSize: 16, color: theme.text }}>
+                  {isEn ? '7-Day Activity' : 'Aktivitas 7 Hari Terakhir'}
+                </Txt>
+                <Txt style={{ fontSize: 11, color: theme.muted, marginTop: 2 }}>
+                  {isEn ? 'Tap a bar to inspect daily total' : 'Tap batang untuk lihat detail harian'}
+                </Txt>
+              </View>
+              <Pressable
+                onPress={() => router.push('/(tabs)/analytics')}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
+              >
+                <Txt w="bold" style={{ fontSize: 12, color: theme.accentText }}>
+                  Detail
+                </Txt>
+                <ChevronRight size={14} color={theme.accentText} />
+              </Pressable>
             </View>
-            <Pressable
-              onPress={() => router.push('/(tabs)/analytics')}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
-            >
-              <Txt w="bold" style={{ fontSize: 12, color: theme.accentText }}>
-                Detail
-              </Txt>
-              <ChevronRight size={14} color={theme.accentText} />
-            </Pressable>
-          </View>
 
-          <View
-            style={{
-              flexDirection: 'row',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginTop: 14,
-              padding: 10,
-              borderRadius: 14,
-              backgroundColor: theme.bg,
-            }}
-          >
-            <Txt w="bold" style={{ fontSize: 12, color: theme.text }}>
-              {activeDay.label}, {activeDay.dateNum}
-            </Txt>
-            <View style={{ flexDirection: 'row', gap: 12 }}>
-              <Txt w="bold" style={{ fontSize: 12, color: theme.accentText }}>
-                +{formatMoney(activeDay.income)}
-              </Txt>
-              <Txt w="bold" style={{ fontSize: 12, color: theme.dangerText }}>
-                -{formatMoney(activeDay.expense)}
-              </Txt>
-            </View>
-          </View>
-
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              height: 112,
-              marginTop: 14,
-              paddingHorizontal: 4,
-            }}
-          >
-            {last7Days.days.map((d, idx) => {
-              const incH = d.income > 0 ? Math.max(8, (d.income / last7Days.maxVal) * 78) : 4;
-              const expH = d.expense > 0 ? Math.max(8, (d.expense / last7Days.maxVal) * 78) : 4;
-              const active = idx === selectedDayIdx;
-
-              return (
-                <Pressable
-                  key={d.key}
-                  onPress={() => {
-                    Haptics.selectionAsync().catch(() => {});
-                    setSelectedDayIdx(idx);
-                  }}
-                  style={{
-                    flex: 1,
-                    alignItems: 'center',
-                    paddingVertical: 4,
-                    borderRadius: 12,
-                    backgroundColor: active ? theme.accentSoft : 'transparent',
-                  }}
-                >
-                  <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 82 }}>
-                    <View
-                      style={{
-                        width: 7,
-                        height: incH,
-                        borderRadius: 4,
-                        backgroundColor: d.income > 0 ? theme.accentText : theme.border,
-                      }}
-                    />
-                    <View
-                      style={{
-                        width: 7,
-                        height: expH,
-                        borderRadius: 4,
-                        backgroundColor: d.expense > 0 ? theme.dangerText : theme.border,
-                      }}
-                    />
-                  </View>
-                  <Txt
-                    w={active ? 'extrabold' : 'medium'}
-                    style={{
-                      fontSize: 10,
-                      marginTop: 6,
-                      color: active ? theme.accentText : theme.muted,
-                    }}
-                  >
-                    {d.label}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </View>
-        </Animated.View>
-
-        {/* 6. BUDGET BULAN INI */}
-        <Animated.View
-          entering={FadeInDown.delay(170).duration(320)}
-          style={{
-            backgroundColor: theme.surface,
-            borderRadius: 26,
-            padding: 18,
-            borderWidth: 1,
-            borderColor: theme.border,
-          }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
-            <View>
-              <Txt w="extrabold" style={{ fontSize: 16, color: theme.text }}>
-                {t.monthlyBudget}
-              </Txt>
-              <Txt style={{ fontSize: 11, color: theme.muted, marginTop: 2 }}>
-                {isEn ? 'Target:' : 'Batas:'} {formatMoney(budgetLimit)}
-              </Txt>
-            </View>
             <View
               style={{
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 999,
-                backgroundColor: theme.bg,
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginTop: 14,
+                padding: 10,
+                borderRadius: 14,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)',
                 borderWidth: 1,
-                borderColor: budgetColor,
+                borderColor: theme.border,
               }}
             >
-              <Txt w="bold" style={{ fontSize: 11, color: budgetColor }}>
-                {budgetStatusLabel} · {rawBudgetPct}%
+              <Txt w="bold" style={{ fontSize: 12, color: theme.text }}>
+                {activeDay.label}, {activeDay.dateNum}
               </Txt>
+              <View style={{ flexDirection: 'row', gap: 12 }}>
+                <Txt w="bold" style={{ fontSize: 12, color: theme.accentText }}>
+                  +{formatMoney(activeDay.income)}
+                </Txt>
+                <Txt w="bold" style={{ fontSize: 12, color: theme.dangerText }}>
+                  -{formatMoney(activeDay.expense)}
+                </Txt>
+              </View>
             </View>
-          </View>
 
-          <View style={{ height: 11, borderRadius: 6, backgroundColor: theme.bg, overflow: 'hidden' }}>
             <View
               style={{
-                width: `${budgetPct}%`,
-                height: '100%',
-                borderRadius: 6,
-                backgroundColor: budgetColor,
+                flexDirection: 'row',
+                alignItems: 'flex-end',
+                justifyContent: 'space-between',
+                height: 112,
+                marginTop: 14,
+                paddingHorizontal: 4,
               }}
-            />
-          </View>
-
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
-            <Txt style={{ fontSize: 12, color: theme.muted }}>
-              {t.spent}:{' '}
-              <Txt w="bold" style={{ fontSize: 12, color: theme.text }}>
-                {formatMoney(monthStats.expense)}
-              </Txt>
-            </Txt>
-            <Txt style={{ fontSize: 12, color: theme.muted }}>
-              {t.remaining}:{' '}
-              <Txt w="bold" style={{ fontSize: 12, color: theme.text }}>
-                {formatMoney(remainingBudget)}
-              </Txt>
-            </Txt>
-          </View>
-
-          <View
-            style={{
-              marginTop: 12,
-              paddingTop: 12,
-              borderTopWidth: 1,
-              borderTopColor: theme.border,
-              flexDirection: 'row',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Txt style={{ fontSize: 11, color: theme.muted }}>
-              {isEn
-                ? `Safe daily spend (${monthStats.daysLeft}d left)`
-                : `Jatah aman harian (${monthStats.daysLeft} hari tersisa)`}
-            </Txt>
-            <Pressable onPress={() => router.push('/(tabs)/profile')}>
-              <Txt w="extrabold" style={{ fontSize: 12, color: theme.accentText }}>
-                {formatMoney(dailySafeAllowance)}
-              </Txt>
-            </Pressable>
-          </View>
-        </Animated.View>
-
-        {/* 7. KATEGORI PENGELUARAN TERBESAR */}
-        <Animated.View
-          entering={FadeInDown.delay(200).duration(320)}
-          style={{
-            backgroundColor: theme.surface,
-            borderRadius: 26,
-            padding: 18,
-            borderWidth: 1,
-            borderColor: theme.border,
-          }}
-        >
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-            <Txt w="extrabold" style={{ fontSize: 16, color: theme.text }}>
-              {t.topExpense}
-            </Txt>
-            <Pressable onPress={() => router.push('/(tabs)/analytics')}>
-              <Txt w="bold" style={{ fontSize: 12, color: theme.accentText }}>
-                {t.seeAll}
-              </Txt>
-            </Pressable>
-          </View>
-
-          {topCategories.length === 0 ? (
-            <Txt style={{ fontSize: 13, color: theme.muted }}>
-              {t.noExpenseData}
-            </Txt>
-          ) : (
-            <View style={{ gap: 12 }}>
-              {topCategories.map((cat, idx) => {
-                const Icon = ICONS[cat.icon] ?? WalletIcon;
-                const barColors = [theme.accentText, theme.lavenderText, '#0284C7', palette.warning];
-                const barColor = barColors[idx % barColors.length];
+            >
+              {last7Days.days.map((d, idx) => {
+                const incH = d.income > 0 ? Math.max(8, (d.income / last7Days.maxVal) * 78) : 4;
+                const expH = d.expense > 0 ? Math.max(8, (d.expense / last7Days.maxVal) * 78) : 4;
+                const active = idx === selectedDayIdx;
 
                 return (
-                  <View key={cat.id}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                  <Pressable
+                    key={d.key}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setSelectedDayIdx(idx);
+                    }}
+                    style={{
+                      flex: 1,
+                      alignItems: 'center',
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      backgroundColor: active ? theme.accentSoft : 'transparent',
+                    }}
+                  >
+                    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 82 }}>
                       <View
                         style={{
-                          width: 32,
-                          height: 32,
-                          borderRadius: 10,
-                          backgroundColor: theme.bg,
-                          alignItems: 'center',
-                          justifyContent: 'center',
+                          width: 7,
+                          height: incH,
+                          borderRadius: 4,
+                          backgroundColor: d.income > 0 ? theme.accentText : theme.border,
                         }}
-                      >
-                        <Icon size={15} color={barColor} />
-                      </View>
-                      <Txt w="bold" style={{ fontSize: 13, color: theme.text, marginLeft: 10, flex: 1 }} numberOfLines={1}>
-                        {cat.name}
-                      </Txt>
-                      <Txt w="bold" style={{ fontSize: 11, color: theme.muted, marginRight: 8 }}>
-                        {cat.pct}%
-                      </Txt>
-                      <Txt w="extrabold" style={{ fontSize: 13, color: theme.text }}>
-                        {formatMoney(cat.amount)}
-                      </Txt>
-                    </View>
-                    <View style={{ height: 6, borderRadius: 3, backgroundColor: theme.bg, overflow: 'hidden' }}>
+                      />
                       <View
                         style={{
-                          width: `${Math.max(4, cat.pct)}%`,
-                          height: '100%',
-                          borderRadius: 3,
-                          backgroundColor: barColor,
+                          width: 7,
+                          height: expH,
+                          borderRadius: 4,
+                          backgroundColor: d.expense > 0 ? theme.dangerText : theme.border,
                         }}
                       />
                     </View>
-                  </View>
+                    <Txt
+                      w={active ? 'extrabold' : 'medium'}
+                      style={{
+                        fontSize: 10,
+                        marginTop: 6,
+                        color: active ? theme.accentText : theme.muted,
+                      }}
+                    >
+                      {d.label}
+                    </Txt>
+                  </Pressable>
                 );
               })}
             </View>
-          )}
+          </GlassCard>
+        </Animated.View>
+
+        {/* 6. BUDGET BULAN INI */}
+        <Animated.View entering={FadeInDown.delay(170).duration(320)}>
+          <GlassCard radius={26} contentStyle={{ padding: 18 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+              <View>
+                <Txt w="extrabold" style={{ fontSize: 16, color: theme.text }}>
+                  {t.monthlyBudget}
+                </Txt>
+                <Txt style={{ fontSize: 11, color: theme.muted, marginTop: 2 }}>
+                  {isEn ? 'Target:' : 'Batas:'} {formatMoney(budgetLimit)}
+                </Txt>
+              </View>
+              <View
+                style={{
+                  paddingHorizontal: 10,
+                  paddingVertical: 4,
+                  borderRadius: 999,
+                  backgroundColor: `${budgetColor}18`,
+                  borderWidth: 1,
+                  borderColor: `${budgetColor}45`,
+                }}
+              >
+                <Txt w="bold" style={{ fontSize: 11, color: budgetColor }}>
+                  {budgetStatusLabel} · {rawBudgetPct}%
+                </Txt>
+              </View>
+            </View>
+
+            <View
+              style={{
+                height: 11,
+                borderRadius: 6,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  width: `${budgetPct}%`,
+                  height: '100%',
+                  borderRadius: 6,
+                  backgroundColor: budgetColor,
+                }}
+              />
+            </View>
+
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 12 }}>
+              <Txt style={{ fontSize: 12, color: theme.muted }}>
+                {t.spent}:{' '}
+                <Txt w="bold" style={{ fontSize: 12, color: theme.text }}>
+                  {formatMoney(monthStats.expense)}
+                </Txt>
+              </Txt>
+              <Txt style={{ fontSize: 12, color: theme.muted }}>
+                {t.remaining}:{' '}
+                <Txt w="bold" style={{ fontSize: 12, color: theme.text }}>
+                  {formatMoney(remainingBudget)}
+                </Txt>
+              </Txt>
+            </View>
+
+            <View
+              style={{
+                marginTop: 12,
+                paddingTop: 12,
+                borderTopWidth: 1,
+                borderTopColor: theme.border,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
+            >
+              <Txt style={{ fontSize: 11, color: theme.muted }}>
+                {isEn
+                  ? `Safe daily spend (${monthStats.daysLeft}d left)`
+                  : `Jatah aman harian (${monthStats.daysLeft} hari tersisa)`}
+              </Txt>
+              <Pressable onPress={() => router.push('/(tabs)/profile')}>
+                <Txt w="extrabold" style={{ fontSize: 12, color: theme.accentText }}>
+                  {formatMoney(dailySafeAllowance)}
+                </Txt>
+              </Pressable>
+            </View>
+          </GlassCard>
+        </Animated.View>
+
+        {/* 7. KATEGORI PENGELUARAN TERBESAR */}
+        <Animated.View entering={FadeInDown.delay(200).duration(320)}>
+          <GlassCard radius={26} contentStyle={{ padding: 18 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+              <Txt w="extrabold" style={{ fontSize: 16, color: theme.text }}>
+                {t.topExpense}
+              </Txt>
+              <Pressable onPress={() => router.push('/(tabs)/analytics')}>
+                <Txt w="bold" style={{ fontSize: 12, color: theme.accentText }}>
+                  {t.seeAll}
+                </Txt>
+              </Pressable>
+            </View>
+
+            {topCategories.length === 0 ? (
+              <Txt style={{ fontSize: 13, color: theme.muted }}>
+                {t.noExpenseData}
+              </Txt>
+            ) : (
+              <View style={{ gap: 12 }}>
+                {topCategories.map((cat, idx) => {
+                  const Icon = ICONS[cat.icon] ?? WalletIcon;
+                  const barColors = [theme.accentText, theme.lavenderText, palette.info, palette.warning];
+                  const barColor = barColors[idx % barColors.length];
+
+                  return (
+                    <View key={cat.id}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+                        <View
+                          style={{
+                            width: 32,
+                            height: 32,
+                            borderRadius: 10,
+                            backgroundColor: `${barColor}18`,
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Icon size={15} color={barColor} />
+                        </View>
+                        <Txt w="bold" style={{ fontSize: 13, color: theme.text, marginLeft: 10, flex: 1 }} numberOfLines={1}>
+                          {cat.name}
+                        </Txt>
+                        <Txt w="bold" style={{ fontSize: 11, color: theme.muted, marginRight: 8 }}>
+                          {cat.pct}%
+                        </Txt>
+                        <Txt w="extrabold" style={{ fontSize: 13, color: theme.text }}>
+                          {formatMoney(cat.amount)}
+                        </Txt>
+                      </View>
+                      <View
+                        style={{
+                          height: 6,
+                          borderRadius: 3,
+                          backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: `${Math.max(4, cat.pct)}%`,
+                            height: '100%',
+                            borderRadius: 3,
+                            backgroundColor: barColor,
+                          }}
+                        />
+                      </View>
+                    </View>
+                  );
+                })}
+              </View>
+            )}
+          </GlassCard>
         </Animated.View>
 
         {/* 8. SMART INSIGHT */}
@@ -974,13 +999,18 @@ export default function HomeScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 gap: 12,
+                shadowColor: '#000',
+                shadowOpacity: isDark ? 0.3 : 0.06,
+                shadowRadius: 14,
+                shadowOffset: { width: 0, height: 6 },
+                elevation: 5,
               }}
             >
               <View
                 style={{
                   width: 44,
                   height: 44,
-                  borderRadius: 22,
+                  borderRadius: 15,
                   backgroundColor: theme.accent,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -1038,9 +1068,9 @@ export default function HomeScreen() {
                     paddingHorizontal: 13,
                     paddingVertical: 6,
                     borderRadius: 999,
-                    backgroundColor: active ? theme.accent : theme.surface,
+                    backgroundColor: active ? theme.accent : theme.glassBg,
                     borderWidth: 1,
-                    borderColor: active ? theme.accent : theme.border,
+                    borderColor: active ? theme.accent : theme.glassBorder,
                   }}
                 >
                   <Txt
@@ -1058,30 +1088,13 @@ export default function HomeScreen() {
           </View>
 
           {filteredRecent.length === 0 ? (
-            <View
-              style={{
-                backgroundColor: theme.surface,
-                borderRadius: 22,
-                padding: 20,
-                borderWidth: 1,
-                borderColor: theme.border,
-                alignItems: 'center',
-              }}
-            >
+            <GlassCard radius={22} contentStyle={{ padding: 20, alignItems: 'center' }}>
               <Txt style={{ fontSize: 13, color: theme.muted, textAlign: 'center' }}>
                 {t.noTransactionsYet}
               </Txt>
-            </View>
+            </GlassCard>
           ) : (
-            <View
-              style={{
-                backgroundColor: theme.surface,
-                borderRadius: 24,
-                paddingHorizontal: 14,
-                borderWidth: 1,
-                borderColor: theme.border,
-              }}
-            >
+            <GlassCard radius={24} contentStyle={{ paddingHorizontal: 14 }}>
               {filteredRecent.map((tx, idx) => {
                 const cat = tx.categoryId ? getCategory(tx.categoryId) : undefined;
                 const w = getWallet(tx.walletId);
@@ -1089,6 +1102,12 @@ export default function HomeScreen() {
                 const Icon = cat ? ICONS[cat.icon] : ArrowLeftRight;
                 const isLast = idx === filteredRecent.length - 1;
                 const prefix = tx.type === 'income' ? '+' : tx.type === 'expense' ? '-' : '';
+                const iconTint =
+                  tx.type === 'income'
+                    ? theme.accentText
+                    : tx.type === 'transfer'
+                      ? theme.lavenderText
+                      : theme.dangerText;
                 const amountColor =
                   tx.type === 'income'
                     ? theme.accentText
@@ -1116,12 +1135,12 @@ export default function HomeScreen() {
                         width: 42,
                         height: 42,
                         borderRadius: 14,
-                        backgroundColor: theme.bg,
+                        backgroundColor: `${iconTint}18`,
                         alignItems: 'center',
                         justifyContent: 'center',
                       }}
                     >
-                      <Icon size={18} color={amountColor} />
+                      <Icon size={18} color={iconTint} />
                     </View>
                     <View style={{ marginLeft: 12, flex: 1, paddingRight: 8 }}>
                       <Txt w="bold" style={{ fontSize: 14, color: theme.text }} numberOfLines={1}>
@@ -1140,7 +1159,7 @@ export default function HomeScreen() {
                   </Pressable>
                 );
               })}
-            </View>
+            </GlassCard>
           )}
         </Animated.View>
 

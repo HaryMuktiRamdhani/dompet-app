@@ -1,10 +1,20 @@
 import React, { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AlertTriangle, TrendingDown, TrendingUp } from 'lucide-react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Svg, {
+  Circle,
+  Defs,
+  Line,
+  Path,
+  Stop,
+  LinearGradient as SvgGradient,
+} from 'react-native-svg';
+import AnimatedNumber from '@/components/AnimatedNumber';
+import GlassCard from '@/components/GlassCard';
 import ScreenFooter from '@/components/ScreenFooter';
 import Txt from '@/components/Txt';
 import { ICONS } from '@/constants/icons';
@@ -12,6 +22,7 @@ import { palette } from '@/constants/theme';
 import { useFinance } from '@/context/FinanceContext';
 
 type PeriodMode = 'daily' | 'weekly' | 'monthly' | 'yearly';
+type MetricMode = 'net' | 'income' | 'expense';
 
 interface Bucket {
   key: string;
@@ -19,18 +30,21 @@ interface Bucket {
   fullLabel: string;
   income: number;
   expense: number;
+  net: number;
 }
 
 const MONTHS_SHORT_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const MONTHS_SHORT_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export default function AnalyticsScreen() {
-  const { transactions, categories, profile, theme, language, t, formatMoney } = useFinance();
+  const { transactions, categories, profile, theme, isDark, language, t, formatMoney } = useFinance();
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   const [mode, setMode] = useState<PeriodMode>('monthly');
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [metric, setMetric] = useState<MetricMode>('net');
+  const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
 
   const monthsShort = language === 'en' ? MONTHS_SHORT_EN : MONTHS_SHORT_ID;
 
@@ -42,13 +56,13 @@ export default function AnalyticsScreen() {
       for (let i = 13; i >= 0; i--) {
         const d = new Date(now);
         d.setDate(now.getDate() - i);
-        const key = `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
         list.push({
-          key,
+          key: `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`,
           label: `${d.getDate()}/${d.getMonth() + 1}`,
           fullLabel: `${d.getDate()} ${monthsShort[d.getMonth()]} ${d.getFullYear()}`,
           income: 0,
           expense: 0,
+          net: 0,
         });
       }
       for (const tx of transactions) {
@@ -65,21 +79,20 @@ export default function AnalyticsScreen() {
         end.setDate(now.getDate() - i * 7);
         const start = new Date(end);
         start.setDate(end.getDate() - 6);
-        const key = `w-${i}`;
         list.push({
-          key,
+          key: `w-${i}`,
           label: `W${8 - i}`,
           fullLabel: `${start.getDate()} ${monthsShort[start.getMonth()]} - ${end.getDate()} ${monthsShort[end.getMonth()]}`,
           income: 0,
           expense: 0,
+          net: 0,
         });
       }
       for (const tx of transactions) {
         const d = new Date(tx.date);
         const diffDays = Math.floor((now.getTime() - d.getTime()) / (1000 * 60 * 60 * 24));
         if (diffDays < 0 || diffDays >= 56) continue;
-        const weekIdx = 7 - Math.floor(diffDays / 7);
-        const b = list[weekIdx];
+        const b = list[7 - Math.floor(diffDays / 7)];
         if (!b) continue;
         if (tx.type === 'income') b.income += tx.amount;
         if (tx.type === 'expense') b.expense += tx.amount;
@@ -87,13 +100,13 @@ export default function AnalyticsScreen() {
     } else if (mode === 'monthly') {
       for (let i = 11; i >= 0; i--) {
         const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-        const key = `${d.getFullYear()}-${d.getMonth()}`;
         list.push({
-          key,
+          key: `${d.getFullYear()}-${d.getMonth()}`,
           label: monthsShort[d.getMonth()],
           fullLabel: `${monthsShort[d.getMonth()]} ${d.getFullYear()}`,
           income: 0,
           expense: 0,
+          net: 0,
         });
       }
       for (const tx of transactions) {
@@ -107,13 +120,7 @@ export default function AnalyticsScreen() {
     } else {
       const curYear = now.getFullYear();
       for (let y = curYear - 4; y <= curYear; y++) {
-        list.push({
-          key: String(y),
-          label: String(y),
-          fullLabel: String(y),
-          income: 0,
-          expense: 0,
-        });
+        list.push({ key: String(y), label: String(y), fullLabel: String(y), income: 0, expense: 0, net: 0 });
       }
       for (const tx of transactions) {
         const y = String(new Date(tx.date).getFullYear());
@@ -124,16 +131,14 @@ export default function AnalyticsScreen() {
       }
     }
 
+    for (const b of list) {
+      b.net = b.income - b.expense;
+    }
     return list;
   }, [transactions, mode, monthsShort]);
 
-  const activeBucket =
-    buckets.find((b) => b.key === selectedKey) ?? buckets[buckets.length - 1];
-
-  const maxValue = useMemo(
-    () => Math.max(...buckets.flatMap((b) => [b.income, b.expense]), 1),
-    [buckets],
-  );
+  const activeIdx = selectedIdx !== null && selectedIdx < buckets.length ? selectedIdx : buckets.length - 1;
+  const activeBucket = buckets[activeIdx];
 
   const { totalIncome, totalExpense } = useMemo(
     () => ({
@@ -145,22 +150,77 @@ export default function AnalyticsScreen() {
 
   const net = totalIncome - totalExpense;
   const isOverallDeficit = net < 0;
+  const savingsPct = totalIncome > 0 ? Math.round((net / totalIncome) * 100) : 0;
+
+  // Crypto-style chart geometry
+  const chartW = Math.max(240, width - 76);
+  const chartH = 190;
+  const padTop = 18;
+  const padBottom = 18;
+  const innerH = chartH - padTop - padBottom;
+
+  const series = useMemo(
+    () => buckets.map((b) => (metric === 'net' ? b.net : metric === 'income' ? b.income : b.expense)),
+    [buckets, metric],
+  );
+
+  const minVal = Math.min(...series, 0);
+  const maxVal = Math.max(...series, 1);
+  const span = Math.max(1, maxVal - minVal);
+
+  const points = useMemo(() => {
+    const count = Math.max(1, series.length - 1);
+    return series.map((v, i) => ({
+      x: (i / count) * chartW,
+      y: padTop + innerH - ((v - minVal) / span) * innerH,
+      value: v,
+    }));
+  }, [series, chartW, innerH, minVal, span]);
+
+  const linePath = useMemo(() => {
+    if (points.length === 0) return '';
+    return points.reduce((acc, p, i) => {
+      if (i === 0) return `M ${p.x} ${p.y}`;
+      const prev = points[i - 1];
+      const cx = (prev.x + p.x) / 2;
+      return `${acc} C ${cx} ${prev.y}, ${cx} ${p.y}, ${p.x} ${p.y}`;
+    }, '');
+  }, [points]);
+
+  const areaPath = useMemo(() => {
+    if (points.length === 0) return '';
+    const last = points[points.length - 1];
+    const first = points[0];
+    return `${linePath} L ${last.x} ${chartH - padBottom} L ${first.x} ${chartH - padBottom} Z`;
+  }, [linePath, points]);
+
+  const chartColor =
+    metric === 'expense'
+      ? palette.danger
+      : metric === 'income'
+        ? theme.accentText
+        : isOverallDeficit
+          ? palette.danger
+          : theme.accentText;
+
+  const activePoint = points[activeIdx] ?? points[points.length - 1];
 
   const now = new Date();
-  const curMonthExpense = useMemo(() => {
-    return transactions
-      .filter((tx) => {
-        if (tx.type !== 'expense') return false;
-        const d = new Date(tx.date);
-        return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-      })
-      .reduce((s, tx) => s + tx.amount, 0);
-  }, [transactions]);
+  const curMonthExpense = useMemo(
+    () =>
+      transactions
+        .filter((tx) => {
+          if (tx.type !== 'expense') return false;
+          const d = new Date(tx.date);
+          return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+        })
+        .reduce((s, tx) => s + tx.amount, 0),
+    [transactions],
+  );
 
-  const budgetRatio = curMonthExpense / Math.max(profile.budgetLimit, 1);
-  const budgetPct = Math.round(budgetRatio * 100);
+  const budgetPct = Math.round((curMonthExpense / Math.max(profile.budgetLimit, 1)) * 100);
   const budgetColor =
-    budgetPct >= 100 ? palette.danger : budgetPct >= 80 ? '#F59E0B' : palette.lime;
+    budgetPct >= 100 ? palette.danger : budgetPct >= 80 ? palette.warning : theme.accentText;
 
   const topCategories = useMemo(() => {
     const map = new Map<string, number>();
@@ -181,460 +241,381 @@ export default function AnalyticsScreen() {
   }, [transactions, categories]);
 
   const modeTabs: { key: PeriodMode; label: string }[] = [
-    { key: 'daily', label: t.daily },
-    { key: 'weekly', label: t.weekly },
-    { key: 'monthly', label: t.monthly },
-    { key: 'yearly', label: t.yearly },
+    { key: 'daily', label: '14H' },
+    { key: 'weekly', label: '8M' },
+    { key: 'monthly', label: '12B' },
+    { key: 'yearly', label: '5T' },
   ];
 
   return (
-    <ScrollView
-      ref={scrollRef}
-      style={{ flex: 1, backgroundColor: theme.bg }}
-      contentContainerStyle={{ paddingTop: insets.top + 14 }}
-      showsVerticalScrollIndicator={false}
-    >
-      {/* Header */}
-      <Animated.View entering={FadeInDown.duration(320)} style={{ paddingHorizontal: 20 }}>
-        <Txt w="extrabold" style={{ fontSize: 26 }}>
-          {t.analyticsTitle}
-        </Txt>
-        <Txt tone="muted" style={{ fontSize: 13, marginTop: 2 }}>
-          {t.analyticsSub}
-        </Txt>
-      </Animated.View>
+    <View style={{ flex: 1, backgroundColor: theme.bg }}>
+      <LinearGradient
+        colors={[theme.orbPrimary, 'transparent']}
+        style={{ position: 'absolute', top: -80, right: -80, width: 280, height: 280, borderRadius: 140 }}
+      />
 
-      {/* Tabs Harian / Mingguan / Bulanan / Tahunan */}
-      <Animated.View
-        entering={FadeInDown.delay(50).duration(320)}
-        style={{
-          marginHorizontal: 20,
-          marginTop: 16,
-          flexDirection: 'row',
-          backgroundColor: theme.surface,
-          borderRadius: 999,
-          padding: 4,
-          borderWidth: 1,
-          borderColor: theme.border,
-        }}
+      <ScrollView
+        ref={scrollRef}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 20, gap: 16 }}
       >
-        {modeTabs.map((tab) => {
-          const active = mode === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => {
-                Haptics.selectionAsync().catch(() => {});
-                setMode(tab.key);
-                setSelectedKey(null);
-              }}
-              style={{
-                flex: 1,
-                height: 36,
-                borderRadius: 999,
-                backgroundColor: active ? palette.lime : 'transparent',
-                alignItems: 'center',
-                justifyContent: 'center',
-              }}
+        {/* Header */}
+        <Animated.View entering={FadeInDown.duration(300)}>
+          <Txt w="extrabold" style={{ fontSize: 25, color: theme.text, letterSpacing: -0.4 }}>
+            {t.analyticsTitle}
+          </Txt>
+          <Txt style={{ fontSize: 12.5, color: theme.muted, marginTop: 2 }}>
+            {t.analyticsSub}
+          </Txt>
+        </Animated.View>
+
+        {/* Crypto-Style Hero Chart Card */}
+        <Animated.View entering={FadeInDown.delay(50).duration(340)}>
+          <GlassCard radius={28} contentStyle={{ padding: 18 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+              <View style={{ flex: 1 }}>
+                <Txt style={{ fontSize: 11.5, color: theme.muted }}>
+                  {metric === 'net' ? t.netCashflow : metric === 'income' ? t.totalIncome : t.totalExpense}
+                </Txt>
+                <AnimatedNumber
+                  value={metric === 'net' ? net : metric === 'income' ? totalIncome : totalExpense}
+                  formatter={formatMoney}
+                  prefix={metric === 'expense' ? '-' : net >= 0 ? '+' : ''}
+                  style={{ fontSize: 28, color: chartColor, marginTop: 4, letterSpacing: -0.5 }}
+                />
+              </View>
+
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: 4,
+                  paddingHorizontal: 10,
+                  paddingVertical: 5,
+                  borderRadius: 999,
+                  backgroundColor: `${chartColor}1F`,
+                }}
+              >
+                {isOverallDeficit && metric === 'net' ? (
+                  <TrendingDown size={13} color={chartColor} />
+                ) : (
+                  <TrendingUp size={13} color={chartColor} />
+                )}
+                <Txt w="extrabold" style={{ fontSize: 11.5, color: chartColor }}>
+                  {metric === 'net' ? `${savingsPct}%` : `${buckets.length}P`}
+                </Txt>
+              </View>
+            </View>
+
+            {/* Metric Switch Pills */}
+            <View style={{ flexDirection: 'row', gap: 6, marginTop: 14 }}>
+              {(
+                [
+                  { key: 'net', label: 'Net' },
+                  { key: 'income', label: t.income },
+                  { key: 'expense', label: t.expense },
+                ] as const
+              ).map((m) => {
+                const active = metric === m.key;
+                return (
+                  <Pressable
+                    key={m.key}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setMetric(m.key);
+                    }}
+                    style={{
+                      paddingHorizontal: 12,
+                      paddingVertical: 5,
+                      borderRadius: 999,
+                      backgroundColor: active
+                        ? chartColor
+                        : isDark
+                          ? 'rgba(255,255,255,0.06)'
+                          : 'rgba(15,23,42,0.05)',
+                    }}
+                  >
+                    <Txt w="bold" style={{ fontSize: 11, color: active ? '#FFFFFF' : theme.muted }}>
+                      {m.label}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+
+            {/* SVG Spline Area Chart */}
+            <View style={{ marginTop: 14, alignItems: 'center' }}>
+              <Svg width={chartW} height={chartH}>
+                <Defs>
+                  <SvgGradient id="cryptoFill" x1="0" y1="0" x2="0" y2="1">
+                    <Stop offset="0%" stopColor={chartColor} stopOpacity={0.34} />
+                    <Stop offset="100%" stopColor={chartColor} stopOpacity={0.01} />
+                  </SvgGradient>
+                </Defs>
+
+                {/* Grid Lines */}
+                {[0.25, 0.5, 0.75].map((ratio) => (
+                  <Line
+                    key={ratio}
+                    x1={0}
+                    y1={padTop + innerH * ratio}
+                    x2={chartW}
+                    y2={padTop + innerH * ratio}
+                    stroke={isDark ? 'rgba(255,255,255,0.07)' : 'rgba(15,23,42,0.06)'}
+                    strokeDasharray="4,4"
+                    strokeWidth={1}
+                  />
+                ))}
+
+                {/* Active Vertical Guide */}
+                {activePoint && (
+                  <Line
+                    x1={activePoint.x}
+                    y1={padTop}
+                    x2={activePoint.x}
+                    y2={chartH - padBottom}
+                    stroke={chartColor}
+                    strokeOpacity={0.45}
+                    strokeDasharray="3,3"
+                    strokeWidth={1.2}
+                  />
+                )}
+
+                <Path d={areaPath} fill="url(#cryptoFill)" />
+                <Path d={linePath} fill="none" stroke={chartColor} strokeWidth={2.8} strokeLinecap="round" />
+
+                {activePoint && (
+                  <>
+                    <Circle cx={activePoint.x} cy={activePoint.y} r={9} fill={`${chartColor}33`} />
+                    <Circle
+                      cx={activePoint.x}
+                      cy={activePoint.y}
+                      r={4.8}
+                      fill={chartColor}
+                      stroke={isDark ? '#12151B' : '#FFFFFF'}
+                      strokeWidth={2}
+                    />
+                  </>
+                )}
+              </Svg>
+            </View>
+
+            {/* Interactive Point Selector Row */}
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: 6, marginTop: 6 }}
             >
-              <Txt w="bold" tone={active ? 'onAccent' : 'muted'} style={{ fontSize: 12 }}>
-                {tab.label}
-              </Txt>
-            </Pressable>
-          );
-        })}
-      </Animated.View>
+              {buckets.map((b, idx) => {
+                const selected = idx === activeIdx;
+                return (
+                  <Pressable
+                    key={b.key}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setSelectedIdx(idx);
+                    }}
+                    style={{
+                      paddingHorizontal: 10,
+                      paddingVertical: 5,
+                      borderRadius: 9,
+                      backgroundColor: selected ? `${chartColor}22` : 'transparent',
+                    }}
+                  >
+                    <Txt
+                      w={selected ? 'extrabold' : 'medium'}
+                      style={{ fontSize: 10.5, color: selected ? chartColor : theme.muted }}
+                    >
+                      {b.label}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
 
-      {/* Ringkasan Net Cashflow */}
-      <Animated.View
-        entering={FadeInDown.delay(90).duration(360)}
-        style={{ paddingHorizontal: 20, marginTop: 16 }}
-      >
-        <LinearGradient
-          colors={
-            isOverallDeficit
-              ? ['#2A1418', '#15161B']
-              : ['#162111', '#15161B']
-          }
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{
-            borderRadius: 26,
-            padding: 20,
-            borderWidth: 1,
-            borderColor: isOverallDeficit ? 'rgba(239,68,68,0.35)' : 'rgba(62,122,18,0.35)',
-          }}
-        >
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <Txt style={{ color: '#9CA3AF', fontSize: 12 }}>{t.netCashflow}</Txt>
+            {/* Inspected Period Box */}
+            {activeBucket && (
+              <View
+                style={{
+                  marginTop: 12,
+                  padding: 12,
+                  borderRadius: 16,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
+                  flexDirection: 'row',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                }}
+              >
+                <View>
+                  <Txt w="bold" style={{ fontSize: 12.5, color: theme.text }}>
+                    {activeBucket.fullLabel}
+                  </Txt>
+                  <Txt style={{ fontSize: 11, color: theme.muted, marginTop: 2 }}>
+                    Net: {activeBucket.net >= 0 ? '+' : ''}
+                    {formatMoney(activeBucket.net)}
+                  </Txt>
+                </View>
+                <View style={{ alignItems: 'flex-end', gap: 2 }}>
+                  <Txt w="bold" style={{ fontSize: 11.5, color: theme.accentText }}>
+                    +{formatMoney(activeBucket.income)}
+                  </Txt>
+                  <Txt w="bold" style={{ fontSize: 11.5, color: theme.dangerText }}>
+                    -{formatMoney(activeBucket.expense)}
+                  </Txt>
+                </View>
+              </View>
+            )}
+
+            {/* Timeframe Segmented Switch (14H / 8M / 12B / 5T) */}
             <View
               style={{
                 flexDirection: 'row',
-                alignItems: 'center',
-                gap: 4,
-                paddingHorizontal: 10,
-                paddingVertical: 4,
-                borderRadius: 999,
-                backgroundColor: isOverallDeficit ? 'rgba(239,68,68,0.2)' : 'rgba(62,122,18,0.25)',
+                marginTop: 14,
+                borderRadius: 14,
+                padding: 4,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)',
               }}
             >
-              {isOverallDeficit ? (
-                <TrendingDown size={13} color={palette.danger} />
-              ) : (
-                <TrendingUp size={13} color={palette.lime} />
-              )}
-              <Txt
-                w="bold"
-                style={{
-                  fontSize: 11,
-                  color: isOverallDeficit ? palette.danger : palette.lime,
-                }}
-              >
-                {isOverallDeficit ? t.deficit : t.surplus}
-              </Txt>
-            </View>
-          </View>
-
-          <Txt
-            w="extrabold"
-            style={{
-              fontSize: 28,
-              marginTop: 6,
-              color: isOverallDeficit ? palette.danger : palette.lime,
-            }}
-          >
-            {net >= 0 ? '+' : ''}
-            {formatMoney(net)}
-          </Txt>
-
-          <View style={{ flexDirection: 'row', gap: 10, marginTop: 14 }}>
-            <View
-              style={{
-                flex: 1,
-                backgroundColor: 'rgba(255,255,255,0.06)',
-                borderRadius: 16,
-                padding: 12,
-              }}
-            >
-              <Txt style={{ color: '#9CA3AF', fontSize: 11 }}>{t.totalIncome}</Txt>
-              <Txt w="bold" style={{ color: palette.lime, fontSize: 14, marginTop: 3 }} numberOfLines={1}>
-                +{formatMoney(totalIncome)}
-              </Txt>
-            </View>
-            <View
-              style={{
-                flex: 1,
-                backgroundColor: 'rgba(255,255,255,0.06)',
-                borderRadius: 16,
-                padding: 12,
-              }}
-            >
-              <Txt style={{ color: '#9CA3AF', fontSize: 11 }}>{t.totalExpense}</Txt>
-              <Txt w="bold" style={{ color: palette.danger, fontSize: 14, marginTop: 3 }} numberOfLines={1}>
-                -{formatMoney(totalExpense)}
-              </Txt>
-            </View>
-          </View>
-        </LinearGradient>
-      </Animated.View>
-
-      {/* Grafik Arus Kas Geser Horizontal */}
-      <Animated.View
-        entering={FadeInDown.delay(130).duration(380)}
-        style={{
-          marginHorizontal: 20,
-          marginTop: 18,
-          backgroundColor: theme.surface,
-          borderRadius: 26,
-          padding: 18,
-          borderWidth: 1,
-          borderColor: theme.border,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
-          <Txt w="bold" style={{ fontSize: 16 }}>
-            {t.cashflowChart}
-          </Txt>
-          <Txt tone="muted" style={{ fontSize: 11 }}>
-            {t.swipeHint}
-          </Txt>
-        </View>
-
-        {/* Legend */}
-        <View style={{ flexDirection: 'row', gap: 14, marginBottom: 14 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: palette.lime }} />
-            <Txt tone="muted" style={{ fontSize: 11 }}>{t.income}</Txt>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: palette.lavender }} />
-            <Txt tone="muted" style={{ fontSize: 11 }}>{t.expense}</Txt>
-          </View>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-            <View style={{ width: 9, height: 9, borderRadius: 5, backgroundColor: palette.danger }} />
-            <Txt tone="muted" style={{ fontSize: 11 }}>{t.deficit}</Txt>
-          </View>
-        </View>
-
-        {/* Horizontal Scrollable Bars */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{
-            gap: 14,
-            paddingVertical: 6,
-            paddingHorizontal: 4,
-            alignItems: 'flex-end',
-          }}
-        >
-          {buckets.map((b) => {
-            const selected = activeBucket?.key === b.key;
-            const isDeficit = b.expense > b.income;
-            const incH = Math.max(6, Math.round((b.income / maxValue) * 130));
-            const expH = Math.max(6, Math.round((b.expense / maxValue) * 130));
-
-            return (
-              <Pressable
-                key={b.key}
-                onPress={() => {
-                  Haptics.selectionAsync().catch(() => {});
-                  setSelectedKey(b.key);
-                }}
-                style={{
-                  alignItems: 'center',
-                  paddingHorizontal: 10,
-                  paddingVertical: 10,
-                  borderRadius: 18,
-                  backgroundColor: selected
-                    ? isDeficit
-                      ? 'rgba(239,68,68,0.12)'
-                      : 'rgba(62,122,18,0.14)'
-                    : 'transparent',
-                  borderWidth: 1,
-                  borderColor: selected
-                    ? isDeficit
-                      ? 'rgba(239,68,68,0.45)'
-                      : 'rgba(62,122,18,0.45)'
-                    : 'transparent',
-                }}
-              >
-                <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 5, height: 136 }}>
-                  <View
-                    style={{
-                      width: 14,
-                      height: b.income > 0 ? incH : 4,
-                      borderRadius: 7,
-                      backgroundColor: palette.lime,
-                      opacity: selected ? 1 : 0.72,
+              {modeTabs.map((tab) => {
+                const active = mode === tab.key;
+                return (
+                  <Pressable
+                    key={tab.key}
+                    onPress={() => {
+                      Haptics.selectionAsync().catch(() => {});
+                      setMode(tab.key);
+                      setSelectedIdx(null);
                     }}
-                  />
-                  <View
                     style={{
-                      width: 14,
-                      height: b.expense > 0 ? expH : 4,
-                      borderRadius: 7,
-                      backgroundColor: isDeficit ? palette.danger : palette.lavender,
-                      opacity: selected ? 1 : 0.78,
-                    }}
-                  />
-                </View>
-                <Txt
-                  w={selected ? 'extrabold' : 'semibold'}
-                  style={{
-                    marginTop: 8,
-                    fontSize: 11,
-                    color: selected ? theme.text : theme.muted,
-                  }}
-                >
-                  {b.label}
-                </Txt>
-              </Pressable>
-            );
-          })}
-        </ScrollView>
-
-        {/* Detail Periode Terpilih */}
-        {activeBucket && (
-          <View
-            style={{
-              marginTop: 14,
-              padding: 14,
-              borderRadius: 18,
-              backgroundColor: theme.bg,
-              borderWidth: 1,
-              borderColor:
-                activeBucket.expense > activeBucket.income
-                  ? 'rgba(239,68,68,0.35)'
-                  : theme.border,
-            }}
-          >
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-              <Txt w="bold" style={{ fontSize: 13 }}>
-                {activeBucket.fullLabel}
-              </Txt>
-              <Txt
-                w="bold"
-                style={{
-                  fontSize: 11,
-                  color:
-                    activeBucket.expense > activeBucket.income
-                      ? palette.danger
-                      : palette.lime,
-                }}
-              >
-                {activeBucket.expense > activeBucket.income ? t.deficit : t.surplus}
-              </Txt>
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 8 }}>
-              <Txt style={{ fontSize: 12, color: palette.lime }} w="semibold">
-                + {formatMoney(activeBucket.income)}
-              </Txt>
-              <Txt
-                style={{
-                  fontSize: 12,
-                  color:
-                    activeBucket.expense > activeBucket.income
-                      ? palette.danger
-                      : palette.lavender,
-                }}
-                w="semibold"
-              >
-                - {formatMoney(activeBucket.expense)}
-              </Txt>
-            </View>
-          </View>
-        )}
-      </Animated.View>
-
-      {/* Kesehatan Budget */}
-      <Animated.View
-        entering={FadeInDown.delay(170).duration(380)}
-        style={{
-          marginHorizontal: 20,
-          marginTop: 18,
-          backgroundColor: theme.surface,
-          borderRadius: 24,
-          padding: 18,
-          borderWidth: 1,
-          borderColor: budgetPct >= 100 ? 'rgba(239,68,68,0.4)' : theme.border,
-        }}
-      >
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            <AlertTriangle size={18} color={budgetColor} />
-            <Txt w="bold" style={{ fontSize: 15 }}>
-              {t.budgetHealth}
-            </Txt>
-          </View>
-          <Txt w="extrabold" style={{ fontSize: 14, color: budgetColor }}>
-            {budgetPct}%
-          </Txt>
-        </View>
-        <Txt tone="muted" style={{ fontSize: 12, marginTop: 6 }}>
-          {formatMoney(curMonthExpense)} / {formatMoney(profile.budgetLimit)} ·{' '}
-          {budgetPct >= 100 ? t.overBudget : budgetPct >= 80 ? t.nearBudget : t.safeBudget}
-        </Txt>
-        <View
-          style={{
-            height: 9,
-            borderRadius: 999,
-            backgroundColor: theme.bg,
-            marginTop: 12,
-            overflow: 'hidden',
-          }}
-        >
-          <View
-            style={{
-              width: `${Math.min(budgetPct, 100)}%`,
-              height: '100%',
-              borderRadius: 999,
-              backgroundColor: budgetColor,
-            }}
-          />
-        </View>
-      </Animated.View>
-
-      {/* Top Kategori Pengeluaran */}
-      <Animated.View
-        entering={FadeInDown.delay(210).duration(380)}
-        style={{ paddingHorizontal: 20, marginTop: 22 }}
-      >
-        <Txt w="bold" style={{ fontSize: 17, marginBottom: 12 }}>
-          {t.topExpense}
-        </Txt>
-        <View
-          style={{
-            backgroundColor: theme.surface,
-            borderRadius: 24,
-            padding: 16,
-            borderWidth: 1,
-            borderColor: theme.border,
-            gap: 14,
-          }}
-        >
-          {topCategories.length === 0 ? (
-            <Txt tone="muted" style={{ textAlign: 'center', paddingVertical: 16 }}>
-              {t.noExpenseData}
-            </Txt>
-          ) : (
-            topCategories.map(({ cat, amount, pct }, idx) => {
-              const Icon = ICONS[cat?.icon ?? 'other'];
-              const barColor =
-                pct >= 40 ? palette.danger : idx % 2 === 0 ? palette.lavender : palette.lime;
-              return (
-                <View key={cat?.id ?? idx}>
-                  <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
-                    <View
-                      style={{
-                        width: 34,
-                        height: 34,
-                        borderRadius: 17,
-                        backgroundColor: theme.bg,
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        borderWidth: 1,
-                        borderColor: theme.border,
-                      }}
-                    >
-                      <Icon size={16} color={barColor} />
-                    </View>
-                    <View style={{ marginLeft: 10, flex: 1 }}>
-                      <Txt w="semibold" style={{ fontSize: 14 }}>
-                        {cat?.name ?? 'Lainnya'}
-                      </Txt>
-                    </View>
-                    <Txt w="bold" style={{ fontSize: 13 }}>
-                      {formatMoney(amount)}
-                    </Txt>
-                    <Txt tone="muted" style={{ fontSize: 11, marginLeft: 8, width: 34, textAlign: 'right' }}>
-                      {pct}%
-                    </Txt>
-                  </View>
-                  <View
-                    style={{
-                      height: 6,
-                      borderRadius: 999,
-                      backgroundColor: theme.bg,
-                      overflow: 'hidden',
+                      flex: 1,
+                      height: 34,
+                      borderRadius: 10,
+                      backgroundColor: active ? theme.accent : 'transparent',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
+                    <Txt w="extrabold" style={{ fontSize: 11.5, color: active ? '#FFFFFF' : theme.muted }}>
+                      {tab.label}
+                    </Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </GlassCard>
+        </Animated.View>
+
+        {/* Kesehatan Budget */}
+        <Animated.View entering={FadeInDown.delay(100).duration(340)}>
+          <GlassCard radius={24} contentStyle={{ padding: 18 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                <AlertTriangle size={17} color={budgetColor} />
+                <Txt w="bold" style={{ fontSize: 15, color: theme.text }}>
+                  {t.budgetHealth}
+                </Txt>
+              </View>
+              <Txt w="extrabold" style={{ fontSize: 14, color: budgetColor }}>
+                {budgetPct}%
+              </Txt>
+            </View>
+            <Txt style={{ fontSize: 12, color: theme.muted, marginTop: 6 }}>
+              {formatMoney(curMonthExpense)} / {formatMoney(profile.budgetLimit)} ·{' '}
+              {budgetPct >= 100 ? t.overBudget : budgetPct >= 80 ? t.nearBudget : t.safeBudget}
+            </Txt>
+            <View
+              style={{
+                height: 8,
+                borderRadius: 999,
+                backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+                marginTop: 12,
+                overflow: 'hidden',
+              }}
+            >
+              <View
+                style={{
+                  width: `${Math.min(budgetPct, 100)}%`,
+                  height: '100%',
+                  borderRadius: 999,
+                  backgroundColor: budgetColor,
+                }}
+              />
+            </View>
+          </GlassCard>
+        </Animated.View>
+
+        {/* Allocation Top Categories */}
+        <Animated.View entering={FadeInDown.delay(140).duration(340)}>
+          <Txt w="extrabold" style={{ fontSize: 16, color: theme.text, marginBottom: 10 }}>
+            {t.topExpense}
+          </Txt>
+          <GlassCard radius={24} contentStyle={{ padding: 16, gap: 14 }}>
+            {topCategories.length === 0 ? (
+              <Txt style={{ textAlign: 'center', paddingVertical: 16, color: theme.muted }}>
+                {t.noExpenseData}
+              </Txt>
+            ) : (
+              topCategories.map(({ cat, amount, pct }, idx) => {
+                const Icon = ICONS[cat?.icon ?? 'other'];
+                const barColors = [
+                  palette.danger,
+                  theme.accentText,
+                  theme.lavenderText,
+                  palette.info,
+                  palette.warning,
+                ];
+                const barColor = barColors[idx % barColors.length];
+                return (
+                  <View key={cat?.id ?? idx}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 7 }}>
+                      <View
+                        style={{
+                          width: 34,
+                          height: 34,
+                          borderRadius: 12,
+                          backgroundColor: `${barColor}1A`,
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                        }}
+                      >
+                        <Icon size={16} color={barColor} />
+                      </View>
+                      <Txt w="semibold" style={{ fontSize: 13.5, color: theme.text, marginLeft: 10, flex: 1 }}>
+                        {cat?.name ?? 'Lainnya'}
+                      </Txt>
+                      <Txt w="bold" style={{ fontSize: 13, color: theme.text }}>
+                        {formatMoney(amount)}
+                      </Txt>
+                      <Txt style={{ fontSize: 11, color: theme.muted, marginLeft: 8, width: 34, textAlign: 'right' }}>
+                        {pct}%
+                      </Txt>
+                    </View>
                     <View
                       style={{
-                        width: `${pct}%`,
-                        height: '100%',
+                        height: 6,
                         borderRadius: 999,
-                        backgroundColor: barColor,
+                        backgroundColor: isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)',
+                        overflow: 'hidden',
                       }}
-                    />
+                    >
+                      <View
+                        style={{
+                          width: `${Math.max(3, pct)}%`,
+                          height: '100%',
+                          borderRadius: 999,
+                          backgroundColor: barColor,
+                        }}
+                      />
+                    </View>
                   </View>
-                </View>
-              );
-            })
-          )}
-        </View>
-      </Animated.View>
+                );
+              })
+            )}
+          </GlassCard>
+        </Animated.View>
 
-      <ScreenFooter onScrollTop={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
-    </ScrollView>
+        <ScreenFooter onScrollTop={() => scrollRef.current?.scrollTo({ y: 0, animated: true })} />
+      </ScrollView>
+    </View>
   );
 }

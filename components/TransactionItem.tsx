@@ -5,20 +5,19 @@ import { ICONS } from '@/constants/icons';
 import { palette } from '@/constants/theme';
 import { useFinance } from '@/context/FinanceContext';
 import type { Transaction } from '@/types/finance';
-import { formatCurrency } from '@/utils/formatCurrency';
 import { formatDateShort } from '@/utils/date';
-import Txt, { type Tone } from './Txt';
+import { formatCurrency } from '@/utils/formatCurrency';
+import Txt from './Txt';
 
 interface Props {
   tx: Transaction;
-  /** 'sheet' = di atas bottom sheet putih, 'theme' = mengikuti tema gelap/terang. */
   tone?: 'sheet' | 'theme';
   onEdit?: () => void;
   onDelete?: () => void;
 }
 
-export default function TransactionItem({ tx, tone = 'sheet', onEdit, onDelete }: Props) {
-  const { getCategory, getWallet, theme, isDark } = useFinance();
+export default function TransactionItem({ tx, tone = 'theme', onEdit, onDelete }: Props) {
+  const { getCategory, getWallet, theme, isDark, language, hideBalances } = useFinance();
   const onSheet = tone === 'sheet';
 
   const category = tx.categoryId ? getCategory(tx.categoryId) : undefined;
@@ -26,16 +25,24 @@ export default function TransactionItem({ tx, tone = 'sheet', onEdit, onDelete }
   const toWallet = tx.toWalletId ? getWallet(tx.toWalletId) : undefined;
 
   const Icon = tx.type === 'transfer' ? ICONS.transfer : ICONS[category?.icon ?? 'other'];
-  const circleBg =
+
+  const iconTint =
     tx.type === 'income'
-      ? palette.lime
+      ? theme.accentText
       : tx.type === 'expense'
-        ? palette.lavender
-        : onSheet
-          ? '#F3F4F6'
-          : theme.border;
-  const iconColor =
-    tx.type === 'transfer' ? (onSheet ? palette.ink : theme.text) : palette.onAccent;
+        ? theme.dangerText
+        : theme.lavenderText;
+
+  const iconBg =
+    tx.type === 'income'
+      ? theme.accentSoft
+      : tx.type === 'expense'
+        ? isDark
+          ? 'rgba(239,68,68,0.14)'
+          : 'rgba(220,38,38,0.09)'
+        : isDark
+          ? 'rgba(99,102,241,0.16)'
+          : 'rgba(79,70,229,0.10)';
 
   const title =
     tx.note.trim() || (tx.type === 'transfer' ? 'Transfer' : (category?.name ?? 'Transaksi'));
@@ -47,20 +54,18 @@ export default function TransactionItem({ tx, tone = 'sheet', onEdit, onDelete }
         ? `${category?.name ?? 'Tanpa kategori'} • ${date}`
         : `${category?.name ?? 'Tanpa kategori'} • ${wallet?.name ?? '-'} • ${date}`;
 
-  const titleTone: Tone = onSheet ? 'ink' : 'primary';
-  const subTone: Tone = onSheet ? 'inkMuted' : 'muted';
-  let amountTone: Tone;
-  let amountText: string;
-  if (tx.type === 'income') {
-    amountTone = onSheet ? 'success' : isDark ? 'lime' : 'success';
-    amountText = `+${formatCurrency(tx.amount)}`;
-  } else if (tx.type === 'expense') {
-    amountTone = onSheet ? 'ink' : 'primary';
-    amountText = `-${formatCurrency(tx.amount)}`;
-  } else {
-    amountTone = subTone;
-    amountText = formatCurrency(tx.amount);
-  }
+  const rawMoney = hideBalances ? '••••••' : formatCurrency(tx.amount, language);
+  const amountText =
+    tx.type === 'income' ? `+${rawMoney}` : tx.type === 'expense' ? `-${rawMoney}` : rawMoney;
+
+  const amountColor =
+    tx.type === 'income'
+      ? theme.accentText
+      : tx.type === 'expense'
+        ? onSheet
+          ? palette.ink
+          : theme.text
+        : theme.lavenderText;
 
   return (
     <View
@@ -74,38 +79,82 @@ export default function TransactionItem({ tx, tone = 'sheet', onEdit, onDelete }
         style={{
           height: 44,
           width: 44,
-          borderRadius: 22,
+          borderRadius: 15,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: circleBg,
+          backgroundColor: iconBg,
+          borderWidth: 1,
+          borderColor: `${iconTint}26`,
         }}
       >
-        <Icon size={19} color={iconColor} strokeWidth={2.2} />
+        <Icon size={19} color={iconTint} strokeWidth={2.2} />
       </View>
 
-      <View style={{ marginLeft: 12, flex: 1 }}>
-        <Txt w="semibold" tone={titleTone} style={{ fontSize: 14, lineHeight: 19 }} numberOfLines={1}>
+      <View style={{ marginLeft: 12, flex: 1, paddingRight: 8 }}>
+        <Txt
+          w="bold"
+          style={{
+            fontSize: 14,
+            lineHeight: 19,
+            color: onSheet ? palette.ink : theme.text,
+          }}
+          numberOfLines={1}
+        >
           {title}
         </Txt>
-        <Txt tone={subTone} style={{ marginTop: 2, fontSize: 12, lineHeight: 16 }} numberOfLines={1}>
+        <Txt
+          style={{
+            marginTop: 2,
+            fontSize: 11.5,
+            lineHeight: 16,
+            color: onSheet ? palette.inkMuted : theme.muted,
+          }}
+          numberOfLines={1}
+        >
           {subtitle}
         </Txt>
       </View>
 
-      <View style={{ marginLeft: 8, alignItems: 'flex-end' }}>
-        <Txt w="bold" tone={amountTone} style={{ fontSize: 14 }}>
+      <View style={{ alignItems: 'flex-end' }}>
+        <Txt w="extrabold" style={{ fontSize: 14, color: amountColor }}>
           {amountText}
         </Txt>
         {(onEdit || onDelete) && (
-          <View style={{ marginTop: 6, flexDirection: 'row', gap: 14 }}>
+          <View style={{ marginTop: 7, flexDirection: 'row', gap: 8 }}>
             {onEdit && (
-              <Pressable onPress={onEdit} hitSlop={10} accessibilityLabel="Edit transaksi">
-                <Pencil size={15} color={theme.muted} />
+              <Pressable
+                onPress={onEdit}
+                hitSlop={8}
+                accessibilityLabel="Edit transaksi"
+                style={({ pressed }) => ({
+                  width: 28,
+                  height: 28,
+                  borderRadius: 9,
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#F1F5F9',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Pencil size={13} color={theme.muted} />
               </Pressable>
             )}
             {onDelete && (
-              <Pressable onPress={onDelete} hitSlop={10} accessibilityLabel="Hapus transaksi">
-                <Trash2 size={15} color={palette.danger} />
+              <Pressable
+                onPress={onDelete}
+                hitSlop={8}
+                accessibilityLabel="Hapus transaksi"
+                style={({ pressed }) => ({
+                  width: 28,
+                  height: 28,
+                  borderRadius: 9,
+                  backgroundColor: isDark ? 'rgba(239,68,68,0.14)' : 'rgba(220,38,38,0.08)',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Trash2 size={13} color={palette.danger} />
               </Pressable>
             )}
           </View>

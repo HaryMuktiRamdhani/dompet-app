@@ -4,17 +4,16 @@ import { useRouter } from 'expo-router';
 import type { BottomTabBarProps } from 'expo-router/js-tabs';
 import { BlurView } from 'expo-blur';
 import * as Haptics from 'expo-haptics';
-import { ArrowLeftRight, ChartPie, House, Plus, User } from 'lucide-react-native';
+import { ArrowLeftRight, ChartCandlestick, House, Plus, User } from 'lucide-react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { palette } from '@/constants/theme';
 import { useFinance } from '@/context/FinanceContext';
 import Txt from './Txt';
 
 const TAB_ICONS = {
   index: House,
   transactions: ArrowLeftRight,
-  analytics: ChartPie,
+  analytics: ChartCandlestick,
   profile: User,
 } as const;
 
@@ -53,15 +52,12 @@ export default function CustomTabBar({ state, descriptors, emitter, navigateToTa
     setBarWidth(e.nativeEvent.layout.width);
   };
 
-  const fabBg = isDark ? palette.lime : theme.accentText;
-  const fabIconColor = isDark ? palette.onAccent : '#FFFFFF';
-
   const renderTab = (route: (typeof state.routes)[number], index: number) => {
     const focused = state.index === index;
     const { options } = descriptors[route.key];
     const label = typeof options.title === 'string' ? options.title : route.name;
     const Icon = TAB_ICONS[route.name as TabName] ?? House;
-    const color = focused ? (isDark ? palette.lime : theme.accentText) : isDark ? '#9CA3AF' : '#64748B';
+    const color = focused ? theme.accentText : theme.muted;
 
     return (
       <Pressable
@@ -105,23 +101,23 @@ export default function CustomTabBar({ state, descriptors, emitter, navigateToTa
           borderRadius: 34,
           overflow: 'hidden',
           borderWidth: 1,
-          borderColor: isDark ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.08)',
+          borderColor: theme.tabBarBorder,
           shadowColor: '#000',
-          shadowOpacity: isDark ? 0.45 : 0.12,
-          shadowRadius: 20,
+          shadowOpacity: isDark ? 0.5 : 0.12,
+          shadowRadius: 22,
           shadowOffset: { width: 0, height: 10 },
-          elevation: 14,
+          elevation: 16,
         }}
       >
         <BlurView
-          intensity={Platform.OS === 'ios' ? 55 : 75}
+          intensity={Platform.OS === 'ios' ? 58 : 80}
           tint={isDark ? 'dark' : 'light'}
           style={{
             flexDirection: 'row',
             alignItems: 'center',
             height: 68,
             paddingHorizontal: PILL_PADDING,
-            backgroundColor: isDark ? 'rgba(20, 21, 26, 0.72)' : 'rgba(255, 255, 255, 0.88)',
+            backgroundColor: theme.tabBarBg,
           }}
         >
           {tabWidth > 0 && (
@@ -135,9 +131,9 @@ export default function CustomTabBar({ state, descriptors, emitter, navigateToTa
                   marginLeft: 2,
                   height: 50,
                   borderRadius: 25,
-                  backgroundColor: isDark ? 'rgba(181,242,97,0.14)' : theme.accentSoft,
+                  backgroundColor: theme.accentSoft,
                   borderWidth: 1,
-                  borderColor: isDark ? 'rgba(181,242,97,0.22)' : 'rgba(22,163,74,0.22)',
+                  borderColor: isDark ? 'rgba(77,163,30,0.28)' : 'rgba(62,122,18,0.20)',
                 },
               ]}
             />
@@ -171,20 +167,20 @@ export default function CustomTabBar({ state, descriptors, emitter, navigateToTa
             width: 58,
             height: 58,
             borderRadius: 29,
-            backgroundColor: fabBg,
+            backgroundColor: theme.accent,
             alignItems: 'center',
             justifyContent: 'center',
             borderWidth: 4,
             borderColor: theme.bg,
-            shadowColor: fabBg,
-            shadowOpacity: isDark ? 0.45 : 0.32,
+            shadowColor: theme.accent,
+            shadowOpacity: isDark ? 0.45 : 0.30,
             shadowRadius: 14,
             shadowOffset: { width: 0, height: 6 },
-            elevation: 12,
+            elevation: 14,
           },
         ]}
       >
-        <Plus size={27} color={fabIconColor} strokeWidth={2.7} />
+        <Plus size={27} color="#FFFFFF" strokeWidth={2.8} />
       </AnimatedPressable>
     </View>
   );

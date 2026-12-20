@@ -81,6 +81,10 @@ interface BaseWalletMeta {
 
 interface FinanceContextValue {
   hydrated: boolean;
+  isAuthenticated: boolean;
+  userEmail: string;
+  login: (email: string, name?: string) => void;
+  logout: () => void;
   userName: string;
   profile: UserProfile;
   updateProfile: (next: Partial<UserProfile>) => void;
@@ -128,6 +132,7 @@ interface FinanceContextValue {
 }
 
 const KEYS = {
+  auth: '@dompet_auth',
   profile: '@dompet_profile',
   categories: '@dompet_categories',
   wallets: '@dompet_wallets_v2',
@@ -182,6 +187,8 @@ const byDateDesc = (a: Transaction, b: Transaction) =>
   new Date(b.date).getTime() - new Date(a.date).getTime();
 
 export function FinanceProvider({ children }: { children: ReactNode }) {
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [userEmail, setUserEmail] = useState('');
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [walletDefs, setWalletDefs] = useState<BaseWalletMeta[]>(() => buildInitialWallets());
   const [transactions, setTransactions] = useState<Transaction[]>(() =>
@@ -212,8 +219,9 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     let active = true;
     (async () => {
       try {
-        const [rawProfile, rawWallets, rawCats, rawNotifs, rawTheme, rawPrefs] =
+        const [rawAuth, rawProfile, rawWallets, rawCats, rawNotifs, rawTheme, rawPrefs] =
           await Promise.all([
+            AsyncStorage.getItem(KEYS.auth),
             AsyncStorage.getItem(KEYS.profile),
             AsyncStorage.getItem(KEYS.wallets),
             AsyncStorage.getItem(KEYS.categories),
@@ -223,6 +231,13 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
           ]);
         if (!active) return;
 
+        if (rawAuth) {
+          const parsedAuth = JSON.parse(rawAuth) as { isAuthenticated?: boolean; email?: string };
+          if (parsedAuth.isAuthenticated) {
+            setIsAuthenticated(true);
+            setUserEmail(parsedAuth.email ?? '');
+          }
+        }
         if (rawProfile) {
           const parsed = JSON.parse(rawProfile) as Partial<UserProfile>;
           setProfile({
@@ -289,6 +304,14 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!hydrated) return;
+    AsyncStorage.setItem(
+      KEYS.auth,
+      JSON.stringify({ isAuthenticated, email: userEmail }),
+    ).catch(() => {});
+  }, [isAuthenticated, userEmail, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
     AsyncStorage.setItem(KEYS.profile, JSON.stringify(profile)).catch(() => {});
   }, [profile, hydrated]);
 
@@ -329,6 +352,20 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
       }),
     ).catch(() => {});
   }, [language, cloudSync, dailyReminder, budgetAlert, appLock, hideBalances, hydrated]);
+
+  const login = useCallback((email: string, name?: string) => {
+    const cleanEmail = email.trim().toLowerCase();
+    setUserEmail(cleanEmail);
+    setIsAuthenticated(true);
+    if (name?.trim()) {
+      setProfile((prev) => ({ ...prev, name: name.trim() }));
+    }
+  }, []);
+
+  const logout = useCallback(() => {
+    setIsAuthenticated(false);
+    setUserEmail('');
+  }, []);
 
   const updateProfile = useCallback((next: Partial<UserProfile>) => {
     setProfile((prev) => ({
@@ -507,6 +544,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const value = useMemo<FinanceContextValue>(
     () => ({
       hydrated,
+      isAuthenticated,
+      userEmail,
+      login,
+      logout,
       userName: profile.name,
       profile,
       updateProfile,
@@ -554,6 +595,10 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     }),
     [
       hydrated,
+      isAuthenticated,
+      userEmail,
+      login,
+      logout,
       profile,
       updateProfile,
       wallets,
