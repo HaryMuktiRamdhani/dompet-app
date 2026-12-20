@@ -365,13 +365,19 @@ function SegmentedFilter({
   theme: AppTheme;
 }) {
   const PAD = 4;
+  const BORDER = 1;
   const [width, setWidth] = useState(0);
   const x = useSharedValue(0);
-  const segW = width > 0 ? (width - PAD * 2) / options.length : 0;
+  const segW = width > 0 ? (width - PAD * 2 - BORDER * 2) / options.length : 0;
   const idx = Math.max(0, options.findIndex((o) => o.key === value));
 
   useEffect(() => {
-    x.value = withSpring(idx * segW, { damping: 18, stiffness: 220 });
+    if (segW > 0) {
+      x.value = withTiming(idx * segW, {
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
+      });
+    }
   }, [idx, segW, x]);
 
   const indicatorStyle = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -383,8 +389,9 @@ function SegmentedFilter({
         flexDirection: 'row',
         padding: PAD,
         borderRadius: 16,
+        overflow: 'hidden',
         backgroundColor: theme.glassBg,
-        borderWidth: 1,
+        borderWidth: BORDER,
         borderColor: theme.glassBorder,
         marginBottom: 12,
       }}
@@ -1486,7 +1493,7 @@ export default function HomeScreen() {
                     key={tx.id}
                     entering={FadeInDown.delay(idx * 45).duration(260)}
                     exiting={FadeOut.duration(120)}
-                    layout={LinearTransition.springify().damping(18)}
+                    layout={LinearTransition.duration(220).easing(Easing.out(Easing.cubic))}
                   >
                     <PressableScale
                       onPress={() => openEditSheet(tx)}

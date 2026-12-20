@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ActivityIndicator,
   Alert,
   Image,
   KeyboardAvoidingView,
@@ -47,7 +48,7 @@ function GoogleMark() {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export default function LoginScreen() {
-  const { theme, isDark, login } = useFinance();
+  const { theme, isDark, signInWithEmail, signUpWithEmail, signInWithGoogle } = useFinance();
   const insets = useSafeAreaInsets();
   const router = useRouter();
 
@@ -59,10 +60,14 @@ export default function LoginScreen() {
   const [showPass, setShowPass] = useState(false);
   const [focusedField, setFocusedField] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const isRegister = mode === 'register';
+  const busy = loading || googleLoading;
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
+    if (busy) return;
     setErrorMsg('');
     const cleanEmail = email.trim();
 
@@ -87,18 +92,45 @@ export default function LoginScreen() {
       return;
     }
 
+    setLoading(true);
+    const res = isRegister
+      ? await signUpWithEmail(name, cleanEmail, password)
+      : await signInWithEmail(cleanEmail, password);
+    setLoading(false);
+
+    if (res.error) {
+      setErrorMsg(res.error);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
+      return;
+    }
+
+    if (res.needsEmailConfirm) {
+      Alert.alert(
+        'Cek Email Kamu',
+        'Link verifikasi sudah dikirim ke email tersebut. Konfirmasi dulu lalu masuk kembali.',
+        [{ text: 'Oke', onPress: () => setMode('login') }],
+      );
+      return;
+    }
+
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    login(cleanEmail, isRegister ? name.trim() : undefined);
     router.replace('/(tabs)');
   };
 
-  const handleGooglePress = () => {
-    Haptics.selectionAsync().catch(() => {});
-    Alert.alert(
-      'Google Sign-In',
-      'Slot tombol Google sudah siap. Hubungkan dengan Supabase Auth / Firebase OAuth saat backend sudah aktif.',
-      [{ text: 'Mengerti' }],
-    );
+  const handleGooglePress = async () => {
+    if (busy) return;
+    setErrorMsg('');
+    setGoogleLoading(true);
+    const res = await signInWithGoogle();
+    setGoogleLoading(false);
+
+    if (res.error) {
+      if (res.error !== 'Login Google dibatalkan.') setErrorMsg(res.error);
+      return;
+    }
+
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    router.replace('/(tabs)');
   };
 
   const screenBg = isDark ? '#050608' : '#FFFFFF';
@@ -137,7 +169,7 @@ export default function LoginScreen() {
             paddingBottom: insets.bottom + 24,
           }}
         >
-          {/* LOGO & TITLE — menyatu di tengah */}
+          {/* LOGO & TITLE */}
           <Animated.View
             entering={FadeInDown.duration(320)}
             style={{ alignItems: 'center', marginBottom: 32 }}
@@ -186,7 +218,7 @@ export default function LoginScreen() {
             </Txt>
           </Animated.View>
 
-          {/* FORM — langsung di canvas, tanpa kotak luar */}
+          {/* FORM */}
           <Animated.View entering={FadeInDown.delay(60).duration(340)} style={{ gap: 12 }}>
             {isRegister && (
               <View style={getInputStyle('name')}>
@@ -198,6 +230,7 @@ export default function LoginScreen() {
                   onBlur={() => setFocusedField(null)}
                   placeholder="Nama lengkap"
                   placeholderTextColor={theme.muted}
+                  editable={!busy}
                   style={{
                     flex: 1,
                     fontFamily: fonts.medium,
@@ -219,6 +252,7 @@ export default function LoginScreen() {
                 placeholderTextColor={theme.muted}
                 autoCapitalize="none"
                 keyboardType="email-address"
+                editable={!busy}
                 style={{
                   flex: 1,
                   fontFamily: fonts.medium,
@@ -238,6 +272,7 @@ export default function LoginScreen() {
                 placeholder="Password"
                 placeholderTextColor={theme.muted}
                 secureTextEntry={!showPass}
+                editable={!busy}
                 style={{
                   flex: 1,
                   fontFamily: fonts.medium,
@@ -265,6 +300,7 @@ export default function LoginScreen() {
                   placeholder="Konfirmasi password"
                   placeholderTextColor={theme.muted}
                   secureTextEntry={!showPass}
+                  editable={!busy}
                   style={{
                     flex: 1,
                     fontFamily: fonts.medium,
@@ -292,7 +328,7 @@ export default function LoginScreen() {
             ) : null}
 
             {/* Primary Button */}
-            <Pressable onPress={handleSubmit} style={{ marginTop: 8 }}>
+            <Pressable onPress={handleSubmit} disabled={busy} style={{ marginTop: 8 }}>
               {({ pressed }) => (
                 <View
                   style={{
@@ -301,12 +337,16 @@ export default function LoginScreen() {
                     backgroundColor: primaryBg,
                     alignItems: 'center',
                     justifyContent: 'center',
-                    opacity: pressed ? 0.85 : 1,
+                    opacity: busy ? 0.65 : pressed ? 0.85 : 1,
                   }}
                 >
-                  <Txt w="extrabold" style={{ fontSize: 15, color: primaryText }}>
-                    {isRegister ? 'Daftar' : 'Masuk'}
-                  </Txt>
+                  {loading ? (
+                    <ActivityIndicator color={primaryText} />
+                  ) : (
+                    <Txt w="extrabold" style={{ fontSize: 15, color: primaryText }}>
+                      {isRegister ? 'Daftar' : 'Masuk'}
+                    </Txt>
+                  )}
                 </View>
               )}
             </Pressable>
@@ -319,7 +359,7 @@ export default function LoginScreen() {
             </View>
 
             {/* Google Button */}
-            <Pressable onPress={handleGooglePress}>
+            <Pressable onPress={handleGooglePress} disabled={busy}>
               {({ pressed }) => (
                 <View
                   style={{
@@ -332,13 +372,19 @@ export default function LoginScreen() {
                     alignItems: 'center',
                     justifyContent: 'center',
                     gap: 10,
-                    opacity: pressed ? 0.72 : 1,
+                    opacity: busy ? 0.65 : pressed ? 0.72 : 1,
                   }}
                 >
-                  <GoogleMark />
-                  <Txt w="bold" style={{ fontSize: 14.5, color: theme.text }}>
-                    Lanjutkan dengan Google
-                  </Txt>
+                  {googleLoading ? (
+                    <ActivityIndicator color={theme.text} />
+                  ) : (
+                    <>
+                      <GoogleMark />
+                      <Txt w="bold" style={{ fontSize: 14.5, color: theme.text }}>
+                        Lanjutkan dengan Google
+                      </Txt>
+                    </>
+                  )}
                 </View>
               )}
             </Pressable>
@@ -358,6 +404,7 @@ export default function LoginScreen() {
               </Txt>
               <Pressable
                 onPress={() => {
+                  if (busy) return;
                   Haptics.selectionAsync().catch(() => {});
                   setMode(isRegister ? 'login' : 'register');
                   setErrorMsg('');

@@ -4,12 +4,12 @@
     "slug": "dompet-app",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/icon.jpeg",
     "scheme": "dompet",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#050608",
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/icon.jpeg",
       "resizeMode": "contain",
       "backgroundColor": "#050608"
     },
@@ -21,13 +21,14 @@
       "package": "com.dompet.app",
       "backgroundColor": "#050608",
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/icon.jpeg",
         "backgroundColor": "#050608"
       }
     },
     "plugins": [
       "expo-router",
-      "expo-sharing"
+      "expo-sharing",
+      "expo-web-browser"
     ],
     "extra": {
       "router": {

@@ -25,6 +25,9 @@ const SWAP_DURATION = 500;
 
 interface Props {
   wallets: ManagedWallet[];
+  selectedId?: string;
+  onSelect?: (walletId: string) => void;
+  onLongPress?: (wallet: ManagedWallet) => void;
 }
 
 interface CardItemProps {
@@ -271,7 +274,7 @@ function DeckCard({ wallet, idx, totalCount, offset, pressScale }: CardItemProps
             </Txt>
           </View>
           <Txt w="semibold" style={{ fontSize: 11, color: themeCard.mutedColor }}>
-            {t.tapToSwap}
+            {totalCount > 1 ? t.tapToSwap : groupText}
           </Txt>
         </View>
       </LinearGradient>
@@ -279,15 +282,38 @@ function DeckCard({ wallet, idx, totalCount, offset, pressScale }: CardItemProps
   );
 }
 
-export default function StackedWalletDeck({ wallets }: Props) {
+export default function StackedWalletDeck({
+  wallets,
+  selectedId,
+  onSelect,
+  onLongPress,
+}: Props) {
   const offset = useSharedValue(0);
   const targetStep = useSharedValue(0);
   const pressScale = useSharedValue(1);
 
   useEffect(() => {
+    if (wallets.length === 0) {
+      offset.value = 0;
+      targetStep.value = 0;
+      return;
+    }
+
+    if (selectedId) {
+      const targetIdx = wallets.findIndex((w) => w.id === selectedId);
+      if (targetIdx !== -1) {
+        const currentIdx = ((targetStep.value % wallets.length) + wallets.length) % wallets.length;
+        if (currentIdx !== targetIdx) {
+          targetStep.value = targetIdx;
+          offset.value = targetIdx;
+        }
+        return;
+      }
+    }
+
     offset.value = 0;
     targetStep.value = 0;
-  }, [wallets.length, offset, targetStep]);
+  }, [wallets, selectedId, offset, targetStep]);
 
   const handlePressIn = () => {
     if (wallets.length <= 1) return;
@@ -309,6 +335,19 @@ export default function StackedWalletDeck({ wallets }: Props) {
       duration: SWAP_DURATION,
       easing: Easing.bezier(0.22, 0.85, 0.25, 1),
     });
+
+    const nextWallet = wallets[next % wallets.length];
+    if (nextWallet) onSelect?.(nextWallet.id);
+  };
+
+  const handleLongPress = () => {
+    if (wallets.length === 0 || !onLongPress) return;
+    pressScale.value = withSpring(1, { damping: 16, stiffness: 240 });
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+
+    const currentIdx = ((targetStep.value % wallets.length) + wallets.length) % wallets.length;
+    const currentWallet = wallets[currentIdx];
+    if (currentWallet) onLongPress(currentWallet);
   };
 
   if (wallets.length === 0) return null;
@@ -336,6 +375,8 @@ export default function StackedWalletDeck({ wallets }: Props) {
       {/* Area tap tunggal di atas kartu terdepan */}
       <Pressable
         onPress={handleSwap}
+        onLongPress={onLongPress ? handleLongPress : undefined}
+        delayLongPress={400}
         onPressIn={handlePressIn}
         onPressOut={handlePressOut}
         style={{
