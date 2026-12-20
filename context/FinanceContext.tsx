@@ -15,12 +15,7 @@ import {
   type WalletGroup,
   type WalletLogoKey,
 } from '@/constants/walletLogos';
-import {
-  USER_NAME,
-  baseWallets,
-  buildInitialTransactions,
-  defaultCategories,
-} from '@/data/mockData';
+import { USER_NAME, defaultCategories } from '@/data/mockData';
 import type {
   Category,
   IconKey,
@@ -135,7 +130,8 @@ const KEYS = {
   auth: '@dompet_auth',
   profile: '@dompet_profile',
   categories: '@dompet_categories',
-  wallets: '@dompet_wallets_v2',
+  wallets: '@dompet_wallets_v3', // ganti dari v2 supaya saldo lama ter-reset
+  transactions: '@dompet_transactions_v1', // baru: simpan transaksi ke storage
   readNotifs: '@dompet_read_notifs',
   theme: '@dompet_is_dark',
   prefs: '@dompet_prefs',
@@ -161,24 +157,20 @@ function mapGroupToAccent(group: WalletGroup): Wallet['accent'] {
 }
 
 function buildInitialWallets(): BaseWalletMeta[] {
-  const baseByName = new Map(baseWallets.map((w) => [w.name.toLowerCase(), w]));
-  return DEFAULT_WALLET_PRESETS.map((preset, idx) => {
-    const matched = baseByName.get(preset.name.toLowerCase());
-    return {
-      id: matched?.id ?? preset.id,
-      name: preset.name,
-      subtitle: preset.subtitle,
-      openingBalance: matched?.openingBalance ?? (preset.logoKey === 'cash' ? 1_500_000 : 0),
-      group: preset.group,
-      logoKey: preset.logoKey,
-      kind: matched?.kind ?? mapGroupToKind(preset.group),
-      accent: matched?.accent ?? mapGroupToAccent(preset.group),
-      detail: matched?.detail ?? preset.subtitle,
-      tone: idx === 0 ? 'lime' : idx % 2 === 1 ? 'lavender' : 'dark',
-      cardNumber: '•••• ••••',
-      custom: false,
-    };
-  });
+  return DEFAULT_WALLET_PRESETS.map((preset, idx) => ({
+    id: preset.id,
+    name: preset.name,
+    subtitle: preset.subtitle,
+    openingBalance: 0, // mulai dari 0
+    group: preset.group,
+    logoKey: preset.logoKey,
+    kind: mapGroupToKind(preset.group),
+    accent: mapGroupToAccent(preset.group),
+    detail: preset.subtitle,
+    tone: idx === 0 ? 'lime' : idx % 2 === 1 ? 'lavender' : 'dark',
+    cardNumber: '•••• ••••',
+    custom: false,
+  }));
 }
 
 const FinanceContext = createContext<FinanceContextValue | null>(null);
@@ -191,9 +183,7 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
   const [userEmail, setUserEmail] = useState('');
   const [profile, setProfile] = useState<UserProfile>(DEFAULT_PROFILE);
   const [walletDefs, setWalletDefs] = useState<BaseWalletMeta[]>(() => buildInitialWallets());
-  const [transactions, setTransactions] = useState<Transaction[]>(() =>
-    buildInitialTransactions(),
-  );
+  const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [categories, setCategories] = useState<Category[]>(defaultCategories);
   const [readNotifIds, setReadNotifIds] = useState<string[]>([]);
   const [isDark, setIsDark] = useState(true);
@@ -219,16 +209,25 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     let active = true;
     (async () => {
       try {
-        const [rawAuth, rawProfile, rawWallets, rawCats, rawNotifs, rawTheme, rawPrefs] =
-          await Promise.all([
-            AsyncStorage.getItem(KEYS.auth),
-            AsyncStorage.getItem(KEYS.profile),
-            AsyncStorage.getItem(KEYS.wallets),
-            AsyncStorage.getItem(KEYS.categories),
-            AsyncStorage.getItem(KEYS.readNotifs),
-            AsyncStorage.getItem(KEYS.theme),
-            AsyncStorage.getItem(KEYS.prefs),
-          ]);
+        const [
+          rawAuth,
+          rawProfile,
+          rawWallets,
+          rawTxs,
+          rawCats,
+          rawNotifs,
+          rawTheme,
+          rawPrefs,
+        ] = await Promise.all([
+          AsyncStorage.getItem(KEYS.auth),
+          AsyncStorage.getItem(KEYS.profile),
+          AsyncStorage.getItem(KEYS.wallets),
+          AsyncStorage.getItem(KEYS.transactions),
+          AsyncStorage.getItem(KEYS.categories),
+          AsyncStorage.getItem(KEYS.readNotifs),
+          AsyncStorage.getItem(KEYS.theme),
+          AsyncStorage.getItem(KEYS.prefs),
+        ]);
         if (!active) return;
 
         if (rawAuth) {
@@ -261,6 +260,12 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
                 detail: w.detail ?? w.subtitle,
               })),
             );
+          }
+        }
+        if (rawTxs) {
+          const parsedTxs = JSON.parse(rawTxs) as Transaction[];
+          if (Array.isArray(parsedTxs)) {
+            setTransactions(parsedTxs.sort(byDateDesc));
           }
         }
         if (rawCats) {
@@ -319,6 +324,11 @@ export function FinanceProvider({ children }: { children: ReactNode }) {
     if (!hydrated) return;
     AsyncStorage.setItem(KEYS.wallets, JSON.stringify(walletDefs)).catch(() => {});
   }, [walletDefs, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    AsyncStorage.setItem(KEYS.transactions, JSON.stringify(transactions)).catch(() => {});
+  }, [transactions, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
