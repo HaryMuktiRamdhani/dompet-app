@@ -1,14 +1,17 @@
 {
   "expo": {
-    "name": "Dompet",
+    "name": "Starflow",
     "slug": "dompet-app",
     "version": "1.0.0",
     "orientation": "portrait",
+    "icon": "./assets/icon.png",
     "scheme": "dompet",
     "userInterfaceStyle": "dark",
-    "backgroundColor": "#0B0B0D",
+    "backgroundColor": "#050608",
     "splash": {
-      "backgroundColor": "#0B0B0D"
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#050608"
     },
     "ios": {
       "supportsTablet": false,
@@ -16,7 +19,11 @@
     },
     "android": {
       "package": "com.dompet.app",
-      "backgroundColor": "#0B0B0D"
+      "backgroundColor": "#050608",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#050608"
+      }
     },
     "plugins": [
       "expo-router",

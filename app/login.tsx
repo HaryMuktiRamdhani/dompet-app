@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import {
   Alert,
+  Image,
   KeyboardAvoidingView,
   Platform,
   Pressable,
@@ -10,15 +11,15 @@ import {
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
-import { LinearGradient } from 'expo-linear-gradient';
-import { ArrowRight, Eye, EyeOff, Lock, Mail, User, Wallet } from 'lucide-react-native';
+import { Eye, EyeOff, Lock, Mail, User } from 'lucide-react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Path } from 'react-native-svg';
-import GlassCard from '@/components/GlassCard';
 import Txt from '@/components/Txt';
 import { fonts, palette } from '@/constants/theme';
 import { useFinance } from '@/context/FinanceContext';
+
+const STARFLOW_ICON = require('@/assets/icon.jpeg');
 
 function GoogleMark() {
   return (
@@ -56,13 +57,16 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
+  const [focusedField, setFocusedField] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+
+  const isRegister = mode === 'register';
 
   const handleSubmit = () => {
     setErrorMsg('');
     const cleanEmail = email.trim();
 
-    if (mode === 'register' && name.trim().length < 2) {
+    if (isRegister && name.trim().length < 2) {
       setErrorMsg('Nama lengkap minimal 2 karakter.');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       return;
@@ -77,14 +81,14 @@ export default function LoginScreen() {
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       return;
     }
-    if (mode === 'register' && password !== confirmPassword) {
+    if (isRegister && password !== confirmPassword) {
       setErrorMsg('Konfirmasi password tidak cocok.');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error).catch(() => {});
       return;
     }
 
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    login(cleanEmail, mode === 'register' ? name.trim() : undefined);
+    login(cleanEmail, isRegister ? name.trim() : undefined);
     router.replace('/(tabs)');
   };
 
@@ -97,43 +101,27 @@ export default function LoginScreen() {
     );
   };
 
-  const inputWrap = {
-    height: 52,
+  const screenBg = isDark ? '#050608' : '#FFFFFF';
+  const inputBg = isDark ? '#11141B' : '#F4F5F7';
+  const subtleBorder = isDark ? 'rgba(255,255,255,0.09)' : 'rgba(15,23,42,0.09)';
+  const focusBorder = isDark ? '#FFFFFF' : '#050608';
+  const primaryBg = isDark ? '#FFFFFF' : '#050608';
+  const primaryText = isDark ? '#050608' : '#FFFFFF';
+
+  const getInputStyle = (field: string) => ({
+    height: 54,
     borderRadius: 16,
-    paddingHorizontal: 14,
+    paddingHorizontal: 16,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
-    gap: 10,
-    backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)',
-    borderWidth: 1,
-    borderColor: theme.border,
-  };
+    gap: 12,
+    backgroundColor: inputBg,
+    borderWidth: 1.5,
+    borderColor: focusedField === field ? focusBorder : 'transparent',
+  });
 
   return (
-    <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      <LinearGradient
-        colors={[theme.orbPrimary, 'transparent']}
-        style={{
-          position: 'absolute',
-          top: -80,
-          right: -60,
-          width: 300,
-          height: 300,
-          borderRadius: 150,
-        }}
-      />
-      <LinearGradient
-        colors={[theme.orbSecondary, 'transparent']}
-        style={{
-          position: 'absolute',
-          bottom: -100,
-          left: -80,
-          width: 320,
-          height: 320,
-          borderRadius: 160,
-        }}
-      />
-
+    <View style={{ flex: 1, backgroundColor: screenBg }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -144,223 +132,243 @@ export default function LoginScreen() {
           contentContainerStyle={{
             flexGrow: 1,
             justifyContent: 'center',
-            paddingHorizontal: 20,
-            paddingTop: insets.top + 24,
-            paddingBottom: insets.bottom + 28,
+            paddingHorizontal: 26,
+            paddingTop: insets.top + 20,
+            paddingBottom: insets.bottom + 24,
           }}
         >
-          <Animated.View entering={FadeInDown.duration(360)} style={{ alignItems: 'center', marginBottom: 26 }}>
+          {/* LOGO & TITLE — menyatu di tengah */}
+          <Animated.View
+            entering={FadeInDown.duration(320)}
+            style={{ alignItems: 'center', marginBottom: 32 }}
+          >
             <View
               style={{
-                width: 66,
-                height: 66,
-                borderRadius: 33,
-                backgroundColor: theme.accent,
-                alignItems: 'center',
-                justifyContent: 'center',
-                shadowColor: theme.accent,
-                shadowOpacity: 0.35,
-                shadowRadius: 18,
-                shadowOffset: { width: 0, height: 8 },
-                elevation: 12,
+                width: 72,
+                height: 72,
+                borderRadius: 20,
+                overflow: 'hidden',
+                borderWidth: 1,
+                borderColor: subtleBorder,
+                backgroundColor: '#050608',
+                marginBottom: 16,
               }}
             >
-              <Wallet size={28} color="#FFFFFF" strokeWidth={2.2} />
+              <Image
+                source={STARFLOW_ICON}
+                style={{ width: '100%', height: '100%' }}
+                resizeMode="cover"
+              />
             </View>
-            <Txt w="extrabold" style={{ fontSize: 28, color: theme.text, marginTop: 14, letterSpacing: -0.5 }}>
-              {mode === 'login' ? 'Selamat Datang' : 'Buat Akun Baru'}
+
+            <Txt
+              w="extrabold"
+              style={{
+                fontSize: 28,
+                color: theme.text,
+                letterSpacing: -0.5,
+              }}
+            >
+              Starflow
             </Txt>
-            <Txt style={{ fontSize: 13.5, color: theme.muted, marginTop: 4, textAlign: 'center' }}>
-              {mode === 'login'
-                ? 'Masuk untuk memantau saldo & arus kas kamu'
-                : 'Mulai catat keuangan dengan rapi dan aman'}
+            <Txt
+              style={{
+                fontSize: 13.5,
+                color: theme.muted,
+                marginTop: 6,
+                textAlign: 'center',
+                lineHeight: 20,
+              }}
+            >
+              {isRegister
+                ? 'Buat akun untuk mulai mencatat keuanganmu'
+                : 'Masuk untuk pantau saldo & arus kas'}
             </Txt>
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(70).duration(380)}>
-            <GlassCard radius={28} contentStyle={{ padding: 20 }}>
+          {/* FORM — langsung di canvas, tanpa kotak luar */}
+          <Animated.View entering={FadeInDown.delay(60).duration(340)} style={{ gap: 12 }}>
+            {isRegister && (
+              <View style={getInputStyle('name')}>
+                <User size={18} color={focusedField === 'name' ? theme.text : theme.muted} />
+                <TextInput
+                  value={name}
+                  onChangeText={setName}
+                  onFocus={() => setFocusedField('name')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="Nama lengkap"
+                  placeholderTextColor={theme.muted}
+                  style={{
+                    flex: 1,
+                    fontFamily: fonts.medium,
+                    fontSize: 15,
+                    color: theme.text,
+                  }}
+                />
+              </View>
+            )}
+
+            <View style={getInputStyle('email')}>
+              <Mail size={18} color={focusedField === 'email' ? theme.text : theme.muted} />
+              <TextInput
+                value={email}
+                onChangeText={setEmail}
+                onFocus={() => setFocusedField('email')}
+                onBlur={() => setFocusedField(null)}
+                placeholder="Email"
+                placeholderTextColor={theme.muted}
+                autoCapitalize="none"
+                keyboardType="email-address"
+                style={{
+                  flex: 1,
+                  fontFamily: fonts.medium,
+                  fontSize: 15,
+                  color: theme.text,
+                }}
+              />
+            </View>
+
+            <View style={getInputStyle('password')}>
+              <Lock size={18} color={focusedField === 'password' ? theme.text : theme.muted} />
+              <TextInput
+                value={password}
+                onChangeText={setPassword}
+                onFocus={() => setFocusedField('password')}
+                onBlur={() => setFocusedField(null)}
+                placeholder="Password"
+                placeholderTextColor={theme.muted}
+                secureTextEntry={!showPass}
+                style={{
+                  flex: 1,
+                  fontFamily: fonts.medium,
+                  fontSize: 15,
+                  color: theme.text,
+                }}
+              />
+              <Pressable onPress={() => setShowPass((v) => !v)} hitSlop={10}>
+                {showPass ? (
+                  <EyeOff size={18} color={theme.muted} />
+                ) : (
+                  <Eye size={18} color={theme.muted} />
+                )}
+              </Pressable>
+            </View>
+
+            {isRegister && (
+              <View style={getInputStyle('confirm')}>
+                <Lock size={18} color={focusedField === 'confirm' ? theme.text : theme.muted} />
+                <TextInput
+                  value={confirmPassword}
+                  onChangeText={setConfirmPassword}
+                  onFocus={() => setFocusedField('confirm')}
+                  onBlur={() => setFocusedField(null)}
+                  placeholder="Konfirmasi password"
+                  placeholderTextColor={theme.muted}
+                  secureTextEntry={!showPass}
+                  style={{
+                    flex: 1,
+                    fontFamily: fonts.medium,
+                    fontSize: 15,
+                    color: theme.text,
+                  }}
+                />
+              </View>
+            )}
+
+            {errorMsg ? (
               <View
                 style={{
-                  flexDirection: 'row',
-                  borderRadius: 14,
-                  padding: 4,
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.05)',
-                  marginBottom: 18,
+                  marginTop: 2,
+                  paddingHorizontal: 14,
+                  paddingVertical: 10,
+                  borderRadius: 12,
+                  backgroundColor: 'rgba(239,68,68,0.12)',
                 }}
               >
-                {(['login', 'register'] as const).map((m) => {
-                  const active = mode === m;
-                  return (
-                    <Pressable
-                      key={m}
-                      onPress={() => {
-                        Haptics.selectionAsync().catch(() => {});
-                        setMode(m);
-                        setErrorMsg('');
-                      }}
-                      style={{
-                        flex: 1,
-                        height: 38,
-                        borderRadius: 11,
-                        backgroundColor: active ? theme.accent : 'transparent',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                      }}
-                    >
-                      <Txt w="bold" style={{ fontSize: 13, color: active ? '#FFFFFF' : theme.muted }}>
-                        {m === 'login' ? 'Masuk' : 'Daftar'}
-                      </Txt>
-                    </Pressable>
-                  );
-                })}
+                <Txt w="semibold" style={{ fontSize: 12.5, color: palette.danger }}>
+                  {errorMsg}
+                </Txt>
               </View>
+            ) : null}
 
-              <View style={{ gap: 12 }}>
-                {mode === 'register' && (
-                  <View style={inputWrap}>
-                    <User size={18} color={theme.muted} />
-                    <TextInput
-                      value={name}
-                      onChangeText={setName}
-                      placeholder="Nama lengkap"
-                      placeholderTextColor={theme.muted}
-                      style={{
-                        flex: 1,
-                        fontFamily: fonts.medium,
-                        fontSize: 14,
-                        color: theme.text,
-                      }}
-                    />
-                  </View>
-                )}
-
-                <View style={inputWrap}>
-                  <Mail size={18} color={theme.muted} />
-                  <TextInput
-                    value={email}
-                    onChangeText={setEmail}
-                    placeholder="Alamat email"
-                    placeholderTextColor={theme.muted}
-                    autoCapitalize="none"
-                    keyboardType="email-address"
-                    style={{
-                      flex: 1,
-                      fontFamily: fonts.medium,
-                      fontSize: 14,
-                      color: theme.text,
-                    }}
-                  />
-                </View>
-
-                <View style={inputWrap}>
-                  <Lock size={18} color={theme.muted} />
-                  <TextInput
-                    value={password}
-                    onChangeText={setPassword}
-                    placeholder="Password (min. 6 karakter)"
-                    placeholderTextColor={theme.muted}
-                    secureTextEntry={!showPass}
-                    style={{
-                      flex: 1,
-                      fontFamily: fonts.medium,
-                      fontSize: 14,
-                      color: theme.text,
-                    }}
-                  />
-                  <Pressable onPress={() => setShowPass((v) => !v)} hitSlop={8}>
-                    {showPass ? (
-                      <EyeOff size={18} color={theme.muted} />
-                    ) : (
-                      <Eye size={18} color={theme.muted} />
-                    )}
-                  </Pressable>
-                </View>
-
-                {mode === 'register' && (
-                  <View style={inputWrap}>
-                    <Lock size={18} color={theme.muted} />
-                    <TextInput
-                      value={confirmPassword}
-                      onChangeText={setConfirmPassword}
-                      placeholder="Ulangi password"
-                      placeholderTextColor={theme.muted}
-                      secureTextEntry={!showPass}
-                      style={{
-                        flex: 1,
-                        fontFamily: fonts.medium,
-                        fontSize: 14,
-                        color: theme.text,
-                      }}
-                    />
-                  </View>
-                )}
-              </View>
-
-              {errorMsg ? (
+            {/* Primary Button */}
+            <Pressable onPress={handleSubmit} style={{ marginTop: 8 }}>
+              {({ pressed }) => (
                 <View
                   style={{
-                    marginTop: 12,
-                    paddingHorizontal: 12,
-                    paddingVertical: 9,
-                    borderRadius: 12,
-                    backgroundColor: 'rgba(239,68,68,0.12)',
-                    borderWidth: 1,
-                    borderColor: 'rgba(239,68,68,0.30)',
+                    height: 54,
+                    borderRadius: 999,
+                    backgroundColor: primaryBg,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    opacity: pressed ? 0.85 : 1,
                   }}
                 >
-                  <Txt w="semibold" style={{ fontSize: 12, color: palette.danger }}>
-                    {errorMsg}
+                  <Txt w="extrabold" style={{ fontSize: 15, color: primaryText }}>
+                    {isRegister ? 'Daftar' : 'Masuk'}
                   </Txt>
                 </View>
-              ) : null}
+              )}
+            </Pressable>
 
+            {/* Divider */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 10, gap: 12 }}>
+              <View style={{ flex: 1, height: 1, backgroundColor: subtleBorder }} />
+              <Txt style={{ fontSize: 12, color: theme.muted }}>atau</Txt>
+              <View style={{ flex: 1, height: 1, backgroundColor: subtleBorder }} />
+            </View>
+
+            {/* Google Button */}
+            <Pressable onPress={handleGooglePress}>
+              {({ pressed }) => (
+                <View
+                  style={{
+                    height: 54,
+                    borderRadius: 999,
+                    backgroundColor: 'transparent',
+                    borderWidth: 1,
+                    borderColor: subtleBorder,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 10,
+                    opacity: pressed ? 0.72 : 1,
+                  }}
+                >
+                  <GoogleMark />
+                  <Txt w="bold" style={{ fontSize: 14.5, color: theme.text }}>
+                    Lanjutkan dengan Google
+                  </Txt>
+                </View>
+              )}
+            </Pressable>
+
+            {/* Switch Mode */}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'center',
+                alignItems: 'center',
+                marginTop: 22,
+                gap: 5,
+              }}
+            >
+              <Txt style={{ fontSize: 13.5, color: theme.muted }}>
+                {isRegister ? 'Sudah punya akun?' : 'Belum punya akun?'}
+              </Txt>
               <Pressable
-                onPress={handleSubmit}
-                style={({ pressed }) => ({
-                  marginTop: 18,
-                  height: 52,
-                  borderRadius: 16,
-                  backgroundColor: theme.accent,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  opacity: pressed ? 0.88 : 1,
-                })}
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setMode(isRegister ? 'login' : 'register');
+                  setErrorMsg('');
+                }}
+                hitSlop={8}
               >
-                <Txt w="extrabold" style={{ fontSize: 15, color: '#FFFFFF' }}>
-                  {mode === 'login' ? 'Masuk Sekarang' : 'Buat Akun'}
-                </Txt>
-                <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.5} />
-              </Pressable>
-
-              <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 18, gap: 10 }}>
-                <View style={{ flex: 1, height: 1, backgroundColor: theme.border }} />
-                <Txt style={{ fontSize: 11.5, color: theme.muted }}>atau lanjutkan dengan</Txt>
-                <View style={{ flex: 1, height: 1, backgroundColor: theme.border }} />
-              </View>
-
-              <Pressable
-                onPress={handleGooglePress}
-                style={({ pressed }) => ({
-                  height: 50,
-                  borderRadius: 16,
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : '#FFFFFF',
-                  borderWidth: 1,
-                  borderColor: theme.border,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 10,
-                  opacity: pressed ? 0.78 : 1,
-                })}
-              >
-                <GoogleMark />
-                <Txt w="bold" style={{ fontSize: 14, color: theme.text }}>
-                  Lanjutkan dengan Google
+                <Txt w="extrabold" style={{ fontSize: 13.5, color: theme.text }}>
+                  {isRegister ? 'Masuk' : 'Daftar'}
                 </Txt>
               </Pressable>
-            </GlassCard>
+            </View>
           </Animated.View>
         </ScrollView>
       </KeyboardAvoidingView>

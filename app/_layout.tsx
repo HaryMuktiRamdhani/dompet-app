@@ -1,170 +1,150 @@
 import '@/constants/i18nConfig';
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
 import { Stack, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { Wallet } from 'lucide-react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withRepeat,
   withSequence,
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import Svg, { Path } from 'react-native-svg';
 import Txt from '@/components/Txt';
 import { darkTheme } from '@/constants/theme';
 import { FinanceProvider, useFinance } from '@/context/FinanceContext';
 
+const AnimatedPath = Animated.createAnimatedComponent(Path);
+
+// Bentuk bintang asimetris miring mengikuti referensi
+const STAR_PATH =
+  'M 132 30 L 122 82 L 178 82 L 128 112 L 138 158 L 96 124 L 34 166 L 78 106 L 54 84 L 100 84 Z';
+const STAR_PERIMETER = 720;
+const APP_NAME = 'Starflow';
+
+function AnimatedLetter({ char, index }: { char: string; index: number }) {
+  const opacity = useSharedValue(0);
+  const translateY = useSharedValue(14);
+
+  useEffect(() => {
+    const delay = 820 + index * 55;
+    opacity.value = withDelay(delay, withTiming(1, { duration: 280 }));
+    translateY.value = withDelay(delay, withSpring(0, { damping: 15, stiffness: 180 }));
+  }, [index, opacity, translateY]);
+
+  const style = useAnimatedStyle(() => ({
+    opacity: opacity.value,
+    transform: [{ translateY: translateY.value }],
+  }));
+
+  return (
+    <Animated.View style={style}>
+      <Txt
+        w="extrabold"
+        style={{
+          fontSize: 32,
+          color: '#FFFFFF',
+          letterSpacing: 1.5,
+        }}
+      >
+        {char}
+      </Txt>
+    </Animated.View>
+  );
+}
+
 function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
-  const scale = useSharedValue(0.65);
-  const logoOpacity = useSharedValue(0);
-  const ringScale = useSharedValue(0.9);
-  const ringOpacity = useSharedValue(0.6);
-  const textY = useSharedValue(16);
-  const textOpacity = useSharedValue(0);
-  const barProgress = useSharedValue(0);
+  const strokeProgress = useSharedValue(0);
+  const fillOpacity = useSharedValue(0);
+  const starScale = useSharedValue(0.85);
+  const starRotate = useSharedValue(-12);
   const screenOpacity = useSharedValue(1);
 
   useEffect(() => {
-    logoOpacity.value = withTiming(1, { duration: 400 });
-    scale.value = withSpring(1, { damping: 14, stiffness: 150 });
-    ringScale.value = withRepeat(
-      withSequence(
-        withTiming(1.36, { duration: 950, easing: Easing.out(Easing.quad) }),
-        withTiming(0.9, { duration: 0 }),
-      ),
-      -1,
-      false,
-    );
-    ringOpacity.value = withRepeat(
-      withSequence(
-        withTiming(0, { duration: 950, easing: Easing.out(Easing.quad) }),
-        withTiming(0.55, { duration: 0 }),
-      ),
-      -1,
-      false,
-    );
-    textOpacity.value = withDelay(200, withTiming(1, { duration: 380 }));
-    textY.value = withDelay(200, withSpring(0, { damping: 16 }));
-    barProgress.value = withDelay(
-      150,
-      withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.cubic) }),
-    );
+    // 1. Bintang menggambar border putih
+    strokeProgress.value = withTiming(1, {
+      duration: 950,
+      easing: Easing.inOut(Easing.cubic),
+    });
 
+    // 2. Tengah bintang terisi hitam + efek pop halus
+    fillOpacity.value = withDelay(650, withTiming(1, { duration: 400 }));
+    starScale.value = withDelay(
+      620,
+      withSequence(
+        withSpring(1.08, { damping: 12, stiffness: 180 }),
+        withSpring(1, { damping: 14, stiffness: 150 }),
+      ),
+    );
+    starRotate.value = withTiming(0, { duration: 900, easing: Easing.out(Easing.cubic) });
+
+    // 3. Fade out masuk ke aplikasi
     const t1 = setTimeout(() => {
-      screenOpacity.value = withTiming(0, { duration: 340, easing: Easing.out(Easing.quad) });
-    }, 1480);
+      screenOpacity.value = withTiming(0, { duration: 350, easing: Easing.out(Easing.quad) });
+    }, 2050);
     const t2 = setTimeout(() => {
       onFinish();
-    }, 1840);
+    }, 2420);
 
     return () => {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, [barProgress, logoOpacity, onFinish, ringOpacity, ringScale, scale, screenOpacity, textOpacity, textY]);
+  }, [fillOpacity, onFinish, screenOpacity, starRotate, starScale, strokeProgress]);
 
-  const containerStyle = useAnimatedStyle(() => ({ opacity: screenOpacity.value }));
-  const logoStyle = useAnimatedStyle(() => ({
-    opacity: logoOpacity.value,
-    transform: [{ scale: scale.value }],
+  const containerStyle = useAnimatedStyle(() => ({
+    opacity: screenOpacity.value,
   }));
-  const ringStyle = useAnimatedStyle(() => ({
-    opacity: ringOpacity.value,
-    transform: [{ scale: ringScale.value }],
+
+  const starWrapStyle = useAnimatedStyle(() => ({
+    transform: [
+      { scale: starScale.value },
+      { rotate: `${starRotate.value}deg` },
+    ],
   }));
-  const textStyle = useAnimatedStyle(() => ({
-    opacity: textOpacity.value,
-    transform: [{ translateY: textY.value }],
-  }));
-  const barStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: barProgress.value }],
+
+  const animatedPathProps = useAnimatedProps(() => ({
+    strokeDashoffset: STAR_PERIMETER * (1 - strokeProgress.value),
+    fillOpacity: fillOpacity.value,
   }));
 
   return (
     <Animated.View style={[StyleSheet.absoluteFill, containerStyle, { zIndex: 999 }]}>
-      <LinearGradient
-        colors={['#0B120C', '#090B0E', '#0F1220']}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: '#050608',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
       >
-        <View style={{ alignItems: 'center', justifyContent: 'center' }}>
-          <Animated.View
-            style={[
-              ringStyle,
-              {
-                position: 'absolute',
-                width: 108,
-                height: 108,
-                borderRadius: 54,
-                borderWidth: 2,
-                borderColor: '#4DA31E',
-              },
-            ]}
-          />
-          <Animated.View
-            style={[
-              logoStyle,
-              {
-                width: 86,
-                height: 86,
-                borderRadius: 43,
-                backgroundColor: '#3E7A12',
-                alignItems: 'center',
-                justifyContent: 'center',
-                shadowColor: '#4DA31E',
-                shadowOpacity: 0.45,
-                shadowRadius: 22,
-                shadowOffset: { width: 0, height: 10 },
-                elevation: 16,
-              },
-            ]}
-          >
-            <Wallet size={38} color="#FFFFFF" strokeWidth={2.2} />
-          </Animated.View>
-        </View>
-
-        <Animated.View style={[textStyle, { alignItems: 'center', marginTop: 26 }]}>
-          <Txt w="extrabold" style={{ fontSize: 28, color: '#FFFFFF', letterSpacing: -0.5 }}>
-            Dompet
-          </Txt>
-          <Txt style={{ fontSize: 13, color: '#94A3B8', marginTop: 4 }}>
-            Kendali keuangan modern
-          </Txt>
+        <Animated.View style={starWrapStyle}>
+          <Svg width={190} height={190} viewBox="0 0 210 196">
+            <AnimatedPath
+              d={STAR_PATH}
+              stroke="#FFFFFF"
+              strokeWidth={5.5}
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              fill="#000000"
+              strokeDasharray={STAR_PERIMETER}
+              animatedProps={animatedPathProps}
+            />
+          </Svg>
         </Animated.View>
 
-        <View
-          style={{
-            position: 'absolute',
-            bottom: 84,
-            width: 160,
-            height: 4,
-            borderRadius: 999,
-            backgroundColor: 'rgba(255,255,255,0.10)',
-            overflow: 'hidden',
-          }}
-        >
-          <Animated.View
-            style={[
-              barStyle,
-              {
-                width: '100%',
-                height: '100%',
-                borderRadius: 999,
-                backgroundColor: '#4DA31E',
-                transformOrigin: 'left',
-              },
-            ]}
-          />
+        <View style={{ flexDirection: 'row', marginTop: 8 }}>
+          {APP_NAME.split('').map((char, idx) => (
+            <AnimatedLetter key={`${char}-${idx}`} char={char} index={idx} />
+          ))}
         </View>
-      </LinearGradient>
+      </View>
     </Animated.View>
   );
 }
