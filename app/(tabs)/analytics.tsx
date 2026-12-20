@@ -1,5 +1,5 @@
 import React, { useMemo, useRef, useState, type ComponentRef } from 'react';
-import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
+import { PanResponder, Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import { AlertTriangle, TrendingDown, TrendingUp } from 'lucide-react-native';
@@ -45,6 +45,7 @@ export default function AnalyticsScreen() {
   const [mode, setMode] = useState<PeriodMode>('monthly');
   const [metric, setMetric] = useState<MetricMode>('net');
   const [selectedIdx, setSelectedIdx] = useState<number | null>(null);
+  const [isScrubbing, setIsScrubbing] = useState(false);
 
   const monthsShort = language === 'en' ? MONTHS_SHORT_EN : MONTHS_SHORT_ID;
 
@@ -152,12 +153,43 @@ export default function AnalyticsScreen() {
   const isOverallDeficit = net < 0;
   const savingsPct = totalIncome > 0 ? Math.round((net / totalIncome) * 100) : 0;
 
-  // Crypto-style chart geometry
   const chartW = Math.max(240, width - 76);
-  const chartH = 190;
+  const chartH = 196;
   const padTop = 18;
   const padBottom = 18;
   const innerH = chartH - padTop - padBottom;
+
+  const updateIndexFromX = (x: number) => {
+    const clamped = Math.max(0, Math.min(chartW, x));
+    const ratio = clamped / chartW;
+    const idx = Math.round(ratio * Math.max(0, buckets.length - 1));
+    setSelectedIdx((prev) => {
+      if (prev !== idx) {
+        Haptics.selectionAsync().catch(() => {});
+      }
+      return idx;
+    });
+  };
+
+  const panResponder = useMemo(
+    () =>
+      PanResponder.create({
+        onStartShouldSetPanResponder: () => true,
+        onStartShouldSetPanResponderCapture: () => true,
+        onMoveShouldSetPanResponder: () => true,
+        onMoveShouldSetPanResponderCapture: () => true,
+        onPanResponderGrant: (evt) => {
+          setIsScrubbing(true);
+          updateIndexFromX(evt.nativeEvent.locationX);
+        },
+        onPanResponderMove: (evt) => {
+          updateIndexFromX(evt.nativeEvent.locationX);
+        },
+        onPanResponderRelease: () => setIsScrubbing(false),
+        onPanResponderTerminate: () => setIsScrubbing(false),
+      }),
+    [chartW, buckets.length],
+  );
 
   const series = useMemo(
     () => buckets.map((b) => (metric === 'net' ? b.net : metric === 'income' ? b.income : b.expense)),
@@ -256,20 +288,19 @@ export default function AnalyticsScreen() {
 
       <ScrollView
         ref={scrollRef}
+        scrollEnabled={!isScrubbing}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 20, gap: 16 }}
       >
-        {/* Header */}
         <Animated.View entering={FadeInDown.duration(300)}>
           <Txt w="extrabold" style={{ fontSize: 25, color: theme.text, letterSpacing: -0.4 }}>
             {t.analyticsTitle}
           </Txt>
           <Txt style={{ fontSize: 12.5, color: theme.muted, marginTop: 2 }}>
-            {t.analyticsSub}
+            Geser grafik ke kiri/kanan untuk melihat detail
           </Txt>
         </Animated.View>
 
-        {/* Crypto-Style Hero Chart Card */}
         <Animated.View entering={FadeInDown.delay(50).duration(340)}>
           <GlassCard radius={28} contentStyle={{ padding: 18 }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
@@ -307,7 +338,6 @@ export default function AnalyticsScreen() {
               </View>
             </View>
 
-            {/* Metric Switch Pills */}
             <View style={{ flexDirection: 'row', gap: 6, marginTop: 14 }}>
               {(
                 [
@@ -343,17 +373,19 @@ export default function AnalyticsScreen() {
               })}
             </View>
 
-            {/* SVG Spline Area Chart */}
-            <View style={{ marginTop: 14, alignItems: 'center' }}>
-              <Svg width={chartW} height={chartH}>
+            {/* Area Scrubbable SVG */}
+            <View
+              {...panResponder.panHandlers}
+              style={{ marginTop: 14, width: chartW, alignSelf: 'center' }}
+            >
+              <Svg width={chartW} height={chartH} pointerEvents="none">
                 <Defs>
                   <SvgGradient id="cryptoFill" x1="0" y1="0" x2="0" y2="1">
-                    <Stop offset="0%" stopColor={chartColor} stopOpacity={0.34} />
+                    <Stop offset="0%" stopColor={chartColor} stopOpacity={0.36} />
                     <Stop offset="100%" stopColor={chartColor} stopOpacity={0.01} />
                   </SvgGradient>
                 </Defs>
 
-                {/* Grid Lines */}
                 {[0.25, 0.5, 0.75].map((ratio) => (
                   <Line
                     key={ratio}
@@ -367,7 +399,6 @@ export default function AnalyticsScreen() {
                   />
                 ))}
 
-                {/* Active Vertical Guide */}
                 {activePoint && (
                   <Line
                     x1={activePoint.x}
@@ -375,9 +406,9 @@ export default function AnalyticsScreen() {
                     x2={activePoint.x}
                     y2={chartH - padBottom}
                     stroke={chartColor}
-                    strokeOpacity={0.45}
+                    strokeOpacity={0.55}
                     strokeDasharray="3,3"
-                    strokeWidth={1.2}
+                    strokeWidth={1.4}
                   />
                 )}
 
@@ -386,11 +417,11 @@ export default function AnalyticsScreen() {
 
                 {activePoint && (
                   <>
-                    <Circle cx={activePoint.x} cy={activePoint.y} r={9} fill={`${chartColor}33`} />
+                    <Circle cx={activePoint.x} cy={activePoint.y} r={10} fill={`${chartColor}38`} />
                     <Circle
                       cx={activePoint.x}
                       cy={activePoint.y}
-                      r={4.8}
+                      r={5}
                       fill={chartColor}
                       stroke={isDark ? '#12151B' : '#FFFFFF'}
                       strokeWidth={2}
@@ -400,7 +431,6 @@ export default function AnalyticsScreen() {
               </Svg>
             </View>
 
-            {/* Interactive Point Selector Row */}
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -433,14 +463,13 @@ export default function AnalyticsScreen() {
               })}
             </ScrollView>
 
-            {/* Inspected Period Box */}
             {activeBucket && (
               <View
                 style={{
                   marginTop: 12,
                   padding: 12,
                   borderRadius: 16,
-                  backgroundColor: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(15,23,42,0.04)',
+                  backgroundColor: isDark ? 'rgba(255,255,255,0.05)' : 'rgba(15,23,42,0.04)',
                   flexDirection: 'row',
                   justifyContent: 'space-between',
                   alignItems: 'center',
@@ -466,7 +495,6 @@ export default function AnalyticsScreen() {
               </View>
             )}
 
-            {/* Timeframe Segmented Switch (14H / 8M / 12B / 5T) */}
             <View
               style={{
                 flexDirection: 'row',
@@ -505,7 +533,6 @@ export default function AnalyticsScreen() {
           </GlassCard>
         </Animated.View>
 
-        {/* Kesehatan Budget */}
         <Animated.View entering={FadeInDown.delay(100).duration(340)}>
           <GlassCard radius={24} contentStyle={{ padding: 18 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -544,7 +571,6 @@ export default function AnalyticsScreen() {
           </GlassCard>
         </Animated.View>
 
-        {/* Allocation Top Categories */}
         <Animated.View entering={FadeInDown.delay(140).duration(340)}>
           <Txt w="extrabold" style={{ fontSize: 16, color: theme.text, marginBottom: 10 }}>
             {t.topExpense}
@@ -572,7 +598,7 @@ export default function AnalyticsScreen() {
                         style={{
                           width: 34,
                           height: 34,
-                          borderRadius: 12,
+                          borderRadius: 17,
                           backgroundColor: `${barColor}1A`,
                           alignItems: 'center',
                           justifyContent: 'center',

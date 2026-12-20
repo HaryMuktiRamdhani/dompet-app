@@ -22,22 +22,22 @@ import { darkTheme } from '@/constants/theme';
 import { FinanceProvider, useFinance } from '@/context/FinanceContext';
 
 function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
-  const scale = useSharedValue(0.6);
+  const scale = useSharedValue(0.65);
   const logoOpacity = useSharedValue(0);
-  const ringScale = useSharedValue(0.8);
-  const ringOpacity = useSharedValue(0.65);
+  const ringScale = useSharedValue(0.9);
+  const ringOpacity = useSharedValue(0.6);
   const textY = useSharedValue(16);
   const textOpacity = useSharedValue(0);
   const barProgress = useSharedValue(0);
   const screenOpacity = useSharedValue(1);
 
   useEffect(() => {
-    logoOpacity.value = withTiming(1, { duration: 420 });
+    logoOpacity.value = withTiming(1, { duration: 400 });
     scale.value = withSpring(1, { damping: 14, stiffness: 150 });
     ringScale.value = withRepeat(
       withSequence(
-        withTiming(1.38, { duration: 950, easing: Easing.out(Easing.quad) }),
-        withTiming(0.85, { duration: 0 }),
+        withTiming(1.36, { duration: 950, easing: Easing.out(Easing.quad) }),
+        withTiming(0.9, { duration: 0 }),
       ),
       -1,
       false,
@@ -50,16 +50,19 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
       -1,
       false,
     );
-    textOpacity.value = withDelay(220, withTiming(1, { duration: 400 }));
-    textY.value = withDelay(220, withSpring(0, { damping: 16 }));
-    barProgress.value = withDelay(180, withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.cubic) }));
+    textOpacity.value = withDelay(200, withTiming(1, { duration: 380 }));
+    textY.value = withDelay(200, withSpring(0, { damping: 16 }));
+    barProgress.value = withDelay(
+      150,
+      withTiming(1, { duration: 1200, easing: Easing.inOut(Easing.cubic) }),
+    );
 
     const t1 = setTimeout(() => {
-      screenOpacity.value = withTiming(0, { duration: 380, easing: Easing.out(Easing.quad) });
-    }, 1500);
+      screenOpacity.value = withTiming(0, { duration: 340, easing: Easing.out(Easing.quad) });
+    }, 1480);
     const t2 = setTimeout(() => {
       onFinish();
-    }, 1900);
+    }, 1840);
 
     return () => {
       clearTimeout(t1);
@@ -81,7 +84,7 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
     transform: [{ translateY: textY.value }],
   }));
   const barStyle = useAnimatedStyle(() => ({
-    width: `${barProgress.value * 100}%`,
+    transform: [{ scaleX: barProgress.value }],
   }));
 
   return (
@@ -100,7 +103,7 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
                 position: 'absolute',
                 width: 108,
                 height: 108,
-                borderRadius: 38,
+                borderRadius: 54,
                 borderWidth: 2,
                 borderColor: '#4DA31E',
               },
@@ -112,7 +115,7 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
               {
                 width: 86,
                 height: 86,
-                borderRadius: 28,
+                borderRadius: 43,
                 backgroundColor: '#3E7A12',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -124,7 +127,7 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
               },
             ]}
           >
-            <Wallet size={40} color="#FFFFFF" strokeWidth={2.2} />
+            <Wallet size={38} color="#FFFFFF" strokeWidth={2.2} />
           </Animated.View>
         </View>
 
@@ -152,9 +155,11 @@ function AnimatedSplash({ onFinish }: { onFinish: () => void }) {
             style={[
               barStyle,
               {
+                width: '100%',
                 height: '100%',
                 borderRadius: 999,
                 backgroundColor: '#4DA31E',
+                transformOrigin: 'left',
               },
             ]}
           />

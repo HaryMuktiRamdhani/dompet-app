@@ -111,7 +111,6 @@ export default function LoginScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: theme.bg }}>
-      {/* Ambient Orbs */}
       <LinearGradient
         colors={[theme.orbPrimary, 'transparent']}
         style={{
@@ -155,7 +154,7 @@ export default function LoginScreen() {
               style={{
                 width: 66,
                 height: 66,
-                borderRadius: 22,
+                borderRadius: 33,
                 backgroundColor: theme.accent,
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -166,7 +165,7 @@ export default function LoginScreen() {
                 elevation: 12,
               }}
             >
-              <Wallet size={30} color="#FFFFFF" strokeWidth={2.2} />
+              <Wallet size={28} color="#FFFFFF" strokeWidth={2.2} />
             </View>
             <Txt w="extrabold" style={{ fontSize: 28, color: theme.text, marginTop: 14, letterSpacing: -0.5 }}>
               {mode === 'login' ? 'Selamat Datang' : 'Buat Akun Baru'}
@@ -180,7 +179,6 @@ export default function LoginScreen() {
 
           <Animated.View entering={FadeInDown.delay(70).duration(380)}>
             <GlassCard radius={28} contentStyle={{ padding: 20 }}>
-              {/* Mode Switch */}
               <View
                 style={{
                   flexDirection: 'row',
@@ -336,14 +334,12 @@ export default function LoginScreen() {
                 <ArrowRight size={18} color="#FFFFFF" strokeWidth={2.5} />
               </Pressable>
 
-              {/* Divider */}
               <View style={{ flexDirection: 'row', alignItems: 'center', marginVertical: 18, gap: 10 }}>
                 <View style={{ flex: 1, height: 1, backgroundColor: theme.border }} />
                 <Txt style={{ fontSize: 11.5, color: theme.muted }}>atau lanjutkan dengan</Txt>
                 <View style={{ flex: 1, height: 1, backgroundColor: theme.border }} />
               </View>
 
-              {/* Slot Tombol Google */}
               <Pressable
                 onPress={handleGooglePress}
                 style={({ pressed }) => ({

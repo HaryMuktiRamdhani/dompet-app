@@ -108,7 +108,6 @@ export default function ProfileScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingTop: insets.top + 14, paddingHorizontal: 20, gap: 18 }}
       >
-        {/* Header */}
         <Animated.View
           entering={FadeInDown.duration(280)}
           style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}
@@ -130,7 +129,7 @@ export default function ProfileScreen() {
             style={({ pressed }) => ({
               height: 42,
               width: 42,
-              borderRadius: 14,
+              borderRadius: 21,
               backgroundColor: theme.glassBg,
               borderWidth: 1,
               borderColor: theme.glassBorder,
@@ -143,7 +142,6 @@ export default function ProfileScreen() {
           </Pressable>
         </Animated.View>
 
-        {/* Executive Hero Profile Card */}
         <Animated.View entering={FadeInDown.delay(40).duration(320)}>
           <LinearGradient
             colors={theme.heroColors}
@@ -163,7 +161,7 @@ export default function ProfileScreen() {
                   style={{
                     height: 60,
                     width: 60,
-                    borderRadius: 20,
+                    borderRadius: 30,
                     borderWidth: 2,
                     borderColor: theme.accent,
                   }}
@@ -173,7 +171,7 @@ export default function ProfileScreen() {
                   style={{
                     height: 60,
                     width: 60,
-                    borderRadius: 20,
+                    borderRadius: 30,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: theme.accent,
@@ -220,7 +218,7 @@ export default function ProfileScreen() {
                 style={{
                   height: 38,
                   width: 38,
-                  borderRadius: 13,
+                  borderRadius: 19,
                   backgroundColor: theme.accentSoft,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -230,7 +228,6 @@ export default function ProfileScreen() {
               </Pressable>
             </View>
 
-            {/* Count-Up Stat Row */}
             <View style={{ flexDirection: 'row', gap: 8, marginTop: 18 }}>
               <View
                 style={{
@@ -293,7 +290,6 @@ export default function ProfileScreen() {
           </LinearGradient>
         </Animated.View>
 
-        {/* Savings Rate Card */}
         <Animated.View entering={FadeInDown.delay(80).duration(340)}>
           <GlassCard radius={24} contentStyle={{ padding: 16 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -302,7 +298,7 @@ export default function ProfileScreen() {
                   style={{
                     width: 38,
                     height: 38,
-                    borderRadius: 13,
+                    borderRadius: 19,
                     backgroundColor: theme.accentSoft,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -350,7 +346,6 @@ export default function ProfileScreen() {
           </GlassCard>
         </Animated.View>
 
-        {/* Menu Keuangan & Privasi */}
         <Animated.View entering={FadeInDown.delay(120).duration(340)}>
           <GlassCard radius={24} contentStyle={{ paddingHorizontal: 16 }}>
             {[
@@ -394,7 +389,7 @@ export default function ProfileScreen() {
                   style={{
                     width: 38,
                     height: 38,
-                    borderRadius: 12,
+                    borderRadius: 19,
                     backgroundColor: `${row.color}1A`,
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -417,7 +412,7 @@ export default function ProfileScreen() {
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 12,
+                  borderRadius: 19,
                   backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -446,7 +441,6 @@ export default function ProfileScreen() {
           </GlassCard>
         </Animated.View>
 
-        {/* Keamanan & Sistem */}
         <Animated.View entering={FadeInDown.delay(160).duration(340)}>
           <GlassCard radius={24} contentStyle={{ paddingHorizontal: 16 }}>
             <Pressable
@@ -463,7 +457,7 @@ export default function ProfileScreen() {
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 12,
+                  borderRadius: 19,
                   backgroundColor: theme.accentSoft,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -496,7 +490,7 @@ export default function ProfileScreen() {
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 12,
+                  borderRadius: 19,
                   backgroundColor: `${palette.info}1A`,
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -532,7 +526,7 @@ export default function ProfileScreen() {
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 12,
+                  borderRadius: 19,
                   backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.06)',
                   alignItems: 'center',
                   justifyContent: 'center',
@@ -568,7 +562,7 @@ export default function ProfileScreen() {
                 style={{
                   width: 38,
                   height: 38,
-                  borderRadius: 12,
+                  borderRadius: 19,
                   backgroundColor: 'rgba(239,68,68,0.14)',
                   alignItems: 'center',
                   justifyContent: 'center',
