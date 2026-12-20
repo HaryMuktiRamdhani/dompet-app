@@ -12,7 +12,7 @@ import {
   View,
   type ViewStyle,
 } from 'react-native';
-import { useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import { LinearGradient } from 'expo-linear-gradient';
 import {
@@ -558,6 +558,7 @@ function ManagerRow({
 
 export default function AddTransactionScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ type?: TransactionType }>();
   const insets = useSafeAreaInsets();
   const amountInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const catInputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -586,7 +587,10 @@ export default function AddTransactionScreen() {
   const editing = sheet.editing;
 
   const [type, setType] = useState<TransactionType>(
-    editing?.type ?? sheet.initialType ?? 'expense',
+    editing?.type ??
+      (params.type === 'income' || params.type === 'transfer' || params.type === 'expense'
+        ? params.type
+        : sheet.initialType ?? 'expense'),
   );
   const [amountText, setAmountText] = useState(
     editing ? formatThousands(String(editing.amount)) : '',
@@ -623,21 +627,26 @@ export default function AddTransactionScreen() {
     [wallets],
   );
 
-  // Reset setiap kali dibuka untuk transaksi baru
-  useEffect(() => {
-    if (!sheet.visible) return;
-    if (editing) {
-      setType(editing.type);
-      setAmountText(formatThousands(String(editing.amount)));
-      setWalletId(editing.walletId);
-      setToWalletId(editing.toWalletId ?? '');
-      setCategoryId(editing.categoryId ?? '');
-      setNote(editing.note ?? '');
-      setValidation(null);
-    } else {
-      resetForm(sheet.initialType ?? 'expense');
-    }
-  }, [sheet.visible, editing, sheet.initialType, resetForm]);
+  // Selalu reset form ke 0 setiap kali layar dibuka untuk transaksi baru
+  useFocusEffect(
+    useCallback(() => {
+      if (editing) {
+        setType(editing.type);
+        setAmountText(formatThousands(String(editing.amount)));
+        setWalletId(editing.walletId);
+        setToWalletId(editing.toWalletId ?? '');
+        setCategoryId(editing.categoryId ?? '');
+        setNote(editing.note ?? '');
+        setValidation(null);
+      } else {
+        const initial =
+          params.type === 'income' || params.type === 'transfer' || params.type === 'expense'
+            ? params.type
+            : sheet.initialType ?? 'expense';
+        resetForm(initial);
+      }
+    }, [editing, params.type, sheet.initialType, resetForm]),
+  );
 
   const txTypes = useMemo(
     () => [
@@ -698,7 +707,9 @@ export default function AddTransactionScreen() {
   );
 
   const handleClose = () => {
-    resetForm('expense');
+    setAmountText('');
+    setNote('');
+    setValidation(null);
     closeSheet();
     router.back();
   };
