@@ -161,7 +161,11 @@ function Segmented<T extends string>({
   const idx = Math.max(0, options.findIndex((o) => o.key === value));
 
   useEffect(() => {
-    x.value = withSpring(idx * segW, { damping: 18, stiffness: 240 });
+    if (segW <= 0) return;
+    x.value = withTiming(idx * segW, {
+      duration: 220,
+      easing: Easing.out(Easing.cubic),
+    });
   }, [idx, segW, x]);
 
   const indicator = useAnimatedStyle(() => ({ transform: [{ translateX: x.value }] }));
@@ -173,6 +177,7 @@ function Segmented<T extends string>({
         flexDirection: 'row',
         padding: PAD,
         borderRadius: 16,
+        overflow: 'hidden',
         backgroundColor: isDark ? 'rgba(255,255,255,0.06)' : 'rgba(15,23,42,0.05)',
       }}
     >
